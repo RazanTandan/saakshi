@@ -41,3 +41,6 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Coverage gate (tlog, shared >= 95%)
+        run: pnpm test:coverage
