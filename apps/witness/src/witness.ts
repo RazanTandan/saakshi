@@ -293,7 +293,11 @@ export class Witness {
   async submit(body: unknown): Promise<Reply> {
     if (typeof body !== "object" || body === null)
       return { status: 400, body: { error: "bad-request" } };
-    const { checkpoint, entries } = body as { checkpoint?: unknown; entries?: unknown };
+    const { checkpoint, entries, history } = body as {
+      checkpoint?: unknown;
+      entries?: unknown;
+      history?: unknown;
+    };
     let scp: SignedCheckpoint;
     try {
       scp = signedCheckpointFromJson(checkpoint);
@@ -334,7 +338,13 @@ export class Witness {
       if (!bytesEqual(scp.rootHash, this.tree.root(scp.treeSize))) {
         return this.equivocation(scp, { mine: this.myCheckpointJson(scp.treeSize) });
       }
-      return this.fail(409, "stale-checkpoint", "info", { treeSize: scp.treeSize, mySize });
+      return this.fail(
+        409,
+        "stale-checkpoint",
+        "info",
+        { treeSize: scp.treeSize, mySize },
+        { size: mySize },
+      );
     }
     // 4. Contiguous range.
     const contiguous =
@@ -344,17 +354,61 @@ export class Witness {
           typeof e === "object" && e !== null && (e as { seq?: unknown }).seq === mySize + i,
       );
     if (!contiguous || entries.length === 0) {
-      return this.fail(400, "bad-range", "warning", {
-        mySize,
-        treeSize: scp.treeSize,
-        count: entries.length,
-      });
+      return this.fail(
+        400,
+        "bad-range",
+        "warning",
+        { mySize, treeSize: scp.treeSize, count: entries.length },
+        { size: mySize },
+      );
+    }
+    // 4b. Intermediate checkpoints (ADR-0011): each entry is judged at the time of the checkpoint
+    // that first sealed it, even when this witness missed that checkpoint.
+    const segments: SignedCheckpoint[] = [];
+    if (history !== undefined) {
+      if (!Array.isArray(history) || history.length > MAX_BATCH) {
+        return { status: 400, body: { error: "bad-request", detail: "history must be an array" } };
+      }
+      let prev = mySize;
+      for (const h of history) {
+        let hcp: SignedCheckpoint;
+        try {
+          hcp = signedCheckpointFromJson(h);
+        } catch (e) {
+          return { status: 400, body: { error: "bad-request", detail: String(e) } };
+        }
+        if (hcp.logId !== scp.logId || hcp.treeSize <= prev || hcp.treeSize >= scp.treeSize) {
+          return this.fail(
+            400,
+            "bad-range",
+            "warning",
+            { history: true, mySize },
+            { size: mySize },
+          );
+        }
+        if (!verifyCheckpointSignature(hcp, hcp.sequencerSig, this.sequencerKey)) {
+          return this.fail(401, "bad-sequencer-sig", "warning", {
+            checkpoint: signedCheckpointToJson(hcp),
+          });
+        }
+        segments.push(hcp);
+        prev = hcp.treeSize;
+      }
     }
     // 5. Time.
     const ts = Date.parse(scp.timestamp);
     const last = this.checkpoints.get(this.latestSize);
     const lastTs = last === undefined ? Number.NEGATIVE_INFINITY : Date.parse(last.scp.timestamp);
-    if (ts < lastTs || Math.abs(ts - this.clock()) > this.maxSkewMs) {
+    let monotonic = true;
+    let prevTs = lastTs;
+    for (const t of [...segments.map((h) => Date.parse(h.timestamp)), ts]) {
+      if (t < prevTs) monotonic = false;
+      prevTs = t;
+    }
+    // Future-dating is refused (it would open time-locks early). Past-dating is allowed so a
+    // witness that was offline can catch up on checkpoints sealed while it was away; each entry's
+    // own signedAt window already bounds how far back its checkpoint can be (ADR-0011).
+    if (!monotonic || ts - this.clock() > this.maxSkewMs) {
       return this.fail(422, "bad-timestamp", "warning", {
         timestamp: scp.timestamp,
         witnessClock: iso(this.clock()),
@@ -385,6 +439,16 @@ export class Witness {
     }
     const leaves = jcsTexts.map((t) => leafHash(utf8.encode(t)));
     const newTree = MerkleTree.fromLeafHashes([...this.leafHashes(), ...leaves]);
+    const badSegment = segments.find((h) => !bytesEqual(newTree.root(h.treeSize), h.rootHash));
+    if (badSegment !== undefined) {
+      return this.fail(409, "inconsistent-tree", "critical", {
+        checkpoint: signedCheckpointToJson(badSegment),
+        myRoot: b64.encode(newTree.root(badSegment.treeSize)),
+      });
+    }
+    /** The checkpoint that first seals `seq` (an intermediate one, or the new head). */
+    const sealing = (seq: number): SignedCheckpoint =>
+      segments.find((h) => seq < h.treeSize) ?? scp;
     if (!bytesEqual(newTree.root(), scp.rootHash)) {
       return this.fail(409, "inconsistent-tree", "critical", {
         checkpoint: signedCheckpointToJson(scp),
@@ -427,7 +491,7 @@ export class Witness {
         }
       }
       const before = structuredClone(next);
-      const r = applyEntry(next, e, { now: scp.timestamp });
+      const r = applyEntry(next, e, { now: sealing(seq).timestamp });
       if (!r.ok) {
         return this.fail(
           422,
@@ -453,7 +517,7 @@ export class Witness {
       seq: mySize + i,
       entryJcs,
       leafHash: leaves[i] ?? new Uint8Array(),
-      checkpointSize: scp.treeSize,
+      checkpointSize: sealing(mySize + i).treeSize,
     }));
     await this.opts.store.commitBatch({
       entries: rows,
@@ -467,9 +531,25 @@ export class Witness {
         allCosignatures: known.map(cosigToJson),
         committed,
       },
+      history: segments.map((h) => ({
+        treeSize: h.treeSize,
+        rootHash: h.rootHash,
+        timestamp: new Date(Date.parse(h.timestamp)),
+        sequencerSig: base64urlnopad.encode(h.sequencerSig),
+        myCosignature: null,
+        allCosignatures: [],
+        committed: false,
+      })),
       sequencedVetoes,
       genesisHash,
     });
+    for (const h of segments) {
+      this.checkpoints.set(h.treeSize, {
+        scp: { ...h, cosignatures: [] },
+        mine: null,
+        committed: false,
+      });
+    }
     this.tree = newTree;
     this.state = next;
     this.checkpoints.set(scp.treeSize, { scp: { ...scp, cosignatures: known }, mine, committed });
@@ -556,6 +636,34 @@ export class Witness {
         seenAt: new Date(now),
       });
     }
+  }
+
+  /**
+   * The sequencer's broadcast of a checkpoint that reached quorum (Spec 03 §5 step 5). Only
+   * cosignatures that verify are kept, so a lying sender cannot mark anything committed.
+   */
+  async receiveCommitted(json: unknown): Promise<Reply> {
+    let scp: SignedCheckpoint;
+    try {
+      scp = signedCheckpointFromJson(json);
+    } catch (e) {
+      return { status: 400, body: { error: "bad-request", detail: String(e) } };
+    }
+    if (scp.logId !== this.opts.network.logId) return { status: 400, body: { error: "wrong-log" } };
+    if (!verifyCheckpointSignature(scp, scp.sequencerSig, this.sequencerKey)) {
+      return { status: 401, body: { error: "bad-sequencer-sig" } };
+    }
+    if (!this.checkpoints.has(scp.treeSize)) {
+      return { status: 409, body: { error: "unknown-checkpoint", size: this.tree.size } };
+    }
+    if (!bytesEqual(this.tree.root(scp.treeSize), scp.rootHash)) {
+      return this.equivocation(scp, { mine: this.myCheckpointJson(scp.treeSize) });
+    }
+    await this.absorbCosignatures(scp);
+    return {
+      status: 200,
+      body: { committed: this.checkpoints.get(scp.treeSize)?.committed ?? false },
+    };
   }
 
   /** Adds a peer's valid cosignatures to my checkpoint of the same size; may make it committed. */

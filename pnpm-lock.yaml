@@ -216,7 +216,54 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16))
 
-  apps/api: {}
+  apps/api:
+    dependencies:
+      '@noble/curves':
+        specifier: 2.5.2
+        version: 2.5.2
+      '@noble/hashes':
+        specifier: 2.5.1
+        version: 2.5.1
+      '@saakshi/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@saakshi/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@saakshi/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@saakshi/tlog':
+        specifier: workspace:*
+        version: link:../../packages/tlog
+      '@saakshi/witness':
+        specifier: workspace:*
+        version: link:../witness
+      '@scure/base':
+        specifier: 2.5.1
+        version: 2.5.1
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.4)(@types/pg@8.23.1)(pg@8.23.1)
+      fastify:
+        specifier: 5.12.10
+        version: 5.12.10
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.6.4
+        version: 0.6.4
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      drizzle-kit:
+        specifier: 0.31.11
+        version: 0.31.11
 
   apps/web: {}
 

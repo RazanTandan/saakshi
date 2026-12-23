@@ -42,6 +42,9 @@ export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
   // --- writes -------------------------------------------------------------
   app.post("/v1/checkpoints", async (req, reply) => send(reply, await witness.submit(req.body)));
   app.post("/v1/vetoes", async (req, reply) => send(reply, await witness.submitVeto(req.body)));
+  app.post("/v1/committed", async (req, reply) =>
+    send(reply, await witness.receiveCommitted(req.body)),
+  );
 
   // --- liveness (no DB: the uptime pinger must not wake the database) ------
   app.get("/v1/health/live", async () => ({ ok: true, witnessId: witness.id }));

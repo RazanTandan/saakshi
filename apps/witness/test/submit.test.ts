@@ -271,7 +271,7 @@ describe("POST /v1/checkpoints (step 3.3)", () => {
     );
   });
 
-  it("5a. timestamp too far from the witness clock -> 422 bad-timestamp", async () => {
+  it("5a. timestamp too far ahead of the witness clock -> 422 bad-timestamp", async () => {
     await rejected(
       async (s) => {
         s.add("teller1", "DEPOSIT", {

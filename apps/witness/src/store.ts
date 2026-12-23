@@ -58,6 +58,8 @@ export interface Batch {
   entries: EntryRow[];
   accountIndex: { accountRef: string; seq: number }[];
   checkpoint: CheckpointRow;
+  /** Intermediate sequencer checkpoints that sealed some of the entries (not cosigned). */
+  history: CheckpointRow[];
   sequencedVetoes: number[];
   genesisHash: Uint8Array | null;
 }
@@ -132,7 +134,7 @@ export class DrizzleStore implements Store {
       if (batch.accountIndex.length > 0) {
         await tx.insert(schema.accountIndex).values(batch.accountIndex).onConflictDoNothing();
       }
-      await tx.insert(schema.checkpoints).values(batch.checkpoint);
+      await tx.insert(schema.checkpoints).values([...batch.history, batch.checkpoint]);
       if (batch.sequencedVetoes.length > 0) {
         await tx
           .update(schema.pendingVetoes)

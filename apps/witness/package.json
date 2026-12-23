@@ -5,7 +5,8 @@
   "description": "Saakshi witness service: validate, cosign, replicate",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-kit": "./test/kit.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

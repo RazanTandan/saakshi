@@ -6,7 +6,7 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
-import { applyEntry, initialState, type State } from "@saakshi/rules";
+import { applyEntry, initialState, type State, stateHash } from "@saakshi/rules";
 import {
   DEFAULT_POLICY,
   entryLeafData,
@@ -222,6 +222,10 @@ export class TestSequencer {
 
   constructor(genesis: Entry = genesisEntry()) {
     this.pending.push(genesis);
+  }
+
+  stateHash(): string {
+    return stateHash(this.state);
   }
 
   get nextSeq(): number {
