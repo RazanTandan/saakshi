@@ -16,3 +16,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0010](0010-witness-storage-tests-and-network-config.md)          | Witness storage tests on PGlite; one network config file      | Accepted |
 | [0011](0011-sequencer-and-entry-time.md)                          | Sequencer behaviour and the time an entry is judged at        | Accepted |
 | [0012](0012-api-details-and-local-runtime.md)                     | API details and the local runtime                             | Accepted |
+| [0013](0013-staff-web-app.md)                                     | The staff web app                                             | Accepted |

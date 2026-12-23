@@ -19,6 +19,8 @@ pnpm smoke                  # signs and submits entries, checks commit and inclu
 
 - `pnpm setup:local` prints the staff usernames and their random passwords. They are also in `.local/staff.json`.
 - **Start the server within 10 minutes of setup.** The GENESIS entry is signed at setup time, and every entry must be sealed within 10 minutes of its signature (Spec 02 §3). If you wait too long the server refuses to start with `stale-or-future`. Fix it with `pnpm setup:local --force` and delete `.local/db/`.
+- The staff app is at `http://127.0.0.1:3000/` once it is built (`pnpm --filter @saakshi/web build`). Sign in with a username and password from `.local/staff.json`; the first time in a browser it asks for your key file, `.local/keys/<username>.json`, and stores it encrypted with your password.
+- For work on the app itself, run `pnpm --filter @saakshi/web dev` next to `pnpm start`: Vite serves the app on port 5173 and passes `/v1` and `/w` to the API (`SAAKSHI_API` changes the target).
 - The API docs are at `http://127.0.0.1:3000/docs`. The contract is `apps/api/openapi.json`.
 - In co-hosted mode the witnesses are mounted at `/w/regulator`, `/w/auditor` and `/w/federation`.
 
@@ -51,6 +53,7 @@ Separated stack with Docker: `pnpm setup:local --mode compose --force`, copy `.e
 | `GOSSIP_INTERVAL_MS`                              | `10000`                                     | How often witnesses compare checkpoints with each other                     |
 | `INTENT_LIMIT_PER_KEY`                            | `120`                                       | Intents per signing key per minute. Raise only for load tests               |
 | `LOGIN_LIMIT_PER_IP`                              | `5`                                         | Login attempts per IP per minute. Raise only for tests on one machine       |
+| `WEB_ROOT`                                        | `apps/web/dist` if built                    | Folder of the built staff app served at `/`; `off` serves only the API      |
 | `SECURE_COOKIES`                                  | `true`                                      | Set `false` only for plain-HTTP local runs                                  |
 | `LOG_LEVEL`                                       | `info`                                      | pino level, or `silent`. Cookies, auth and CSRF headers are always redacted |
 

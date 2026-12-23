@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml)
 
-> 🚧 **Status:** Milestones 1–4 done: Merkle log and checkpoints, deterministic rules engine, witness service, and the sequencer API (staff auth, signed intents, member onboarding, approval inbox, OpenAPI). No web UI yet. Portfolio project with synthetic data only.
+> 🚧 **Status:** Milestones 1–5 done: Merkle log and checkpoints, deterministic rules engine, witness service, the sequencer API, and the staff web app (English and Nepali: onboarding, cash, approvals, every entry signed in the browser). The member verification portal and the regulator/auditor views are next. Portfolio project with synthetic data only.
 
 ## The problem
 
@@ -41,13 +41,15 @@ Requirements: **Node ≥ 24**, **pnpm 12.30.1** (`npm i -g pnpm@12.30.1`, or `co
 ```bash
 pnpm install
 pnpm check        # format + lint + typecheck + tests (what CI runs)
+pnpm test:e2e     # builds the web app, runs the staff journeys in a real browser (local Edge)
 ```
 
 Run the whole network locally (API and 3 witnesses in one process, embedded databases, no Docker):
 
 ```bash
 pnpm setup:local                  # fresh keys, GENESIS and staff logins (gitignored)
-SECURE_COOKIES=false pnpm start   # then open http://127.0.0.1:3000/docs
+pnpm --filter @saakshi/web build  # the staff app, served by the API at /
+SECURE_COOKIES=false pnpm start   # then open http://127.0.0.1:3000/ (API docs at /docs)
 pnpm smoke                        # signs entries, waits for 2-of-3 cosignatures, verifies proofs
 ```
 
