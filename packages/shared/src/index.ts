@@ -1,2 +1,2 @@
-/** @saakshi/shared: placeholder export; real implementation arrives in its milestone. */
-export const PACKAGE_NAME = "@saakshi/shared";
+/** @saakshi/shared: code shared by the API, witnesses and the browser portal. */
+export { CanonicalizationError, canonicalizeJson, jcs, jcsBytes, type JsonValue } from "./jcs.ts";
