@@ -18,7 +18,10 @@ import { zPublicKey } from "@saakshi/shared";
 import { DUMMY_HASH, verifyPassword } from "../auth/password.ts";
 import type { Sequencer } from "../sequencer.ts";
 import type { StaffRole, StaffRow, StaffStore } from "../staff-store.ts";
+import type { MembersStore } from "../members-store.ts";
+import { checkPiiKeys, type PiiKeys } from "../pii.ts";
 import { toJson } from "./json.ts";
+import { registerMemberRoutes } from "./members.ts";
 import { problem } from "./problem.ts";
 import { RateLimiter } from "./rate-limit.ts";
 
@@ -36,6 +39,9 @@ export interface ApiOptions {
   /** Origins allowed to call POST /v1/intents cross-origin (the witnesses' web apps). */
   corsOrigins?: string[];
   logger?: FastifyServerOptions["logger"];
+  /** Member onboarding (PII). Both or neither. */
+  members?: MembersStore;
+  pii?: PiiKeys;
 }
 
 export interface AuthedStaff {
@@ -307,6 +313,18 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     const found = await seq.lookupIntent(intentId);
     return found ?? problem(reply, 404, "not-found");
   });
+
+  if (opts.members !== undefined && opts.pii !== undefined) {
+    checkPiiKeys(opts.pii);
+    registerMemberRoutes(app, {
+      requireStaff,
+      members: opts.members,
+      staff: opts.staff,
+      pii: opts.pii,
+      sequencer: seq,
+      clock,
+    });
+  }
 
   // --- health ---------------------------------------------------------------
 
