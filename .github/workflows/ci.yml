@@ -46,3 +46,37 @@ jobs:
 
       - name: Coverage gate (tlog, shared, rules >= 95%; witness ADR-0010; api ADR-0012)
         run: pnpm test:coverage
+
+  e2e:
+    name: end-to-end (Playwright, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm --filter @saakshi/web exec playwright install --with-deps chromium
+
+      - name: Build the app and run the journeys (English and Nepali, with axe-core)
+        run: pnpm test:e2e
+        env:
+          E2E_BROWSER: chromium
+
+      - name: Keep the report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7

@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r --parallel run typecheck",
     "test": "pnpm -r run test",
     "test:coverage": "pnpm -r --if-present run test:coverage",
+    "test:e2e": "pnpm --filter @saakshi/web test:e2e",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "setup:local": "pnpm --filter @saakshi/api setup:local --",
     "start": "node apps/api/src/main.ts",
