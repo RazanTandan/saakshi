@@ -145,3 +145,81 @@ export async function openNet(
 export function resetClock(): void {
   clock.ms = T0;
 }
+
+// ---------------------------------------------------------------------------
+// HTTP API on top of a Net
+
+import type { FastifyInstance } from "fastify";
+import { hashPassword } from "../src/auth/password.ts";
+import { buildApi, type ApiOptions } from "../src/http/app.ts";
+import { DrizzleStaffStore, type StaffRole } from "../src/staff-store.ts";
+
+export interface Api {
+  app: FastifyInstance;
+  staff: DrizzleStaffStore;
+  /** Logs in once per user and reuses the session. */
+  as(user: string): Promise<{ cookie: string; csrf: string }>;
+  get(
+    user: string,
+    url: string,
+  ): Promise<{ status: number; json: <T = Record<string, unknown>>() => T }>;
+}
+
+/** Staff usernames map to the kit's people (same personId, so their on-log keys apply). */
+export const STAFF: [string, StaffRole, string][] = [
+  ["teller", "TELLER", "teller1"],
+  ["manager", "MANAGER", "manager1"],
+  ["manager2", "MANAGER", "manager2"],
+  ["board", "BOARD", "board1"],
+  ["newbie", "TELLER", "newbie"],
+];
+
+export async function withApi(net: Net, extra: Partial<ApiOptions> = {}): Promise<Api> {
+  const staff = new DrizzleStaffStore(net.db.db);
+  for (const [id, role, personId] of STAFF) {
+    await staff.createStaff({
+      id,
+      username: id,
+      passwordHash: hashPassword(`pw-${id}`, { m: 256, t: 1, p: 1 }),
+      displayName: id,
+      role,
+      orgId: "COOP",
+      branchId: "ktm",
+      personId,
+    });
+  }
+  const app = await buildApi({
+    sequencer: net.seq,
+    staff,
+    network: network(),
+    clock: now,
+    ...extra,
+  });
+  const sessions = new Map<string, { cookie: string; csrf: string }>();
+  const api: Api = {
+    app,
+    staff,
+    async as(user) {
+      const known = sessions.get(user);
+      if (known !== undefined) return known;
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/auth/login",
+        payload: { username: user, password: `pw-${user}` },
+        remoteAddress: `10.9.0.${String(sessions.size)}`,
+      });
+      const s = {
+        cookie: String(res.headers["set-cookie"]).split(";")[0] ?? "",
+        csrf: res.json<{ csrfToken: string }>().csrfToken,
+      };
+      sessions.set(user, s);
+      return s;
+    },
+    async get(user, url) {
+      const { cookie } = await api.as(user);
+      const res = await app.inject({ url, headers: { cookie } });
+      return { status: res.statusCode, json: <T>() => res.json<T>() };
+    },
+  };
+  return api;
+}

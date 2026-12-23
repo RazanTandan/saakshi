@@ -21,6 +21,7 @@ import type { StaffRole, StaffRow, StaffStore } from "../staff-store.ts";
 import type { MembersStore } from "../members-store.ts";
 import { checkPiiKeys, type PiiKeys } from "../pii.ts";
 import { toJson } from "./json.ts";
+import { registerLedgerRoutes } from "./ledger.ts";
 import { registerMemberRoutes } from "./members.ts";
 import { problem } from "./problem.ts";
 import { RateLimiter } from "./rate-limit.ts";
@@ -39,6 +40,7 @@ export interface ApiOptions {
   /** Origins allowed to call POST /v1/intents cross-origin (the witnesses' web apps). */
   corsOrigins?: string[];
   logger?: FastifyServerOptions["logger"];
+  heartbeatMs?: number;
   /** Member onboarding (PII). Both or neither. */
   members?: MembersStore;
   pii?: PiiKeys;
@@ -312,6 +314,13 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     const { intentId } = req.params as { intentId: string };
     const found = await seq.lookupIntent(intentId);
     return found ?? problem(reply, 404, "not-found");
+  });
+
+  registerLedgerRoutes(app, {
+    requireStaff,
+    sequencer: seq,
+    clock,
+    ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
   });
 
   if (opts.members !== undefined && opts.pii !== undefined) {

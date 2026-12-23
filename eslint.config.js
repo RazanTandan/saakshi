@@ -69,6 +69,11 @@ export default tseslint.config(
     rules: { "@typescript-eslint/require-await": "off" },
   },
   {
+    // Test helpers mirror Fastify's `res.json<T>()`: a typed view of an untyped response.
+    files: ["**/test/**/*.ts"],
+    rules: { "@typescript-eslint/no-unnecessary-type-parameters": "off" },
+  },
+  {
     // BROWSER-SAFETY GUARD: tlog and rules run in the member portal (browser) too.
     files: ["packages/tlog/src/**/*.ts", "packages/rules/src/**/*.ts"],
     rules: {

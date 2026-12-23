@@ -261,6 +261,26 @@ function isOutcome(value: Proposal | Outcome): value is Outcome {
   return "ok" in value;
 }
 
+/**
+ * Whether this person could approve now (same checks as APPROVE, without a signed entry).
+ * Used by approval inboxes; the engine stays the authority when the APPROVE arrives.
+ */
+export function canApprove(
+  p: Proposal,
+  signer: { personId: string; role: Role; orgId: string },
+  nowMs: number,
+): boolean {
+  if (!isLive(p, nowMs)) return false;
+  if (signer.personId === p.proposerPerson) return false;
+  if (p.approvals.some((a) => a.personId === signer.personId)) return false;
+  return findSlot(p, signer.role, signer.orgId) >= 0;
+}
+
+/** OPEN, fully approved and past its time-lock: EXECUTE would pass these checks. */
+export function isReady(p: Proposal, nowMs: number): boolean {
+  return isLive(p, nowMs) && allSlotsFilled(p) && nowMs >= p.eta;
+}
+
 export function handleApprove(ctx: HandlerContext, proposalSeq: number): Outcome {
   const { state, signer, nowMs } = ctx;
   const p = openProposal(state, proposalSeq, nowMs);

@@ -13,7 +13,8 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
 import { witnessKeys, type NetworkConfig } from "@saakshi/config";
-import { applyEntry, initialState, type State } from "@saakshi/rules";
+import { applyEntry, initialState, type ApplyResult, type State } from "@saakshi/rules";
+import { accountsTouched, proposalAccounts } from "@saakshi/witness";
 import { entryLeafData, type Entry } from "@saakshi/shared";
 import {
   b64,
@@ -55,7 +56,8 @@ export interface Reply {
 export type SequencerEvent =
   | { type: "intent.committed"; intentId: string; seq: number; treeSize: number }
   | { type: "intent.rejected"; intentId: string; code: string }
-  | { type: "witness.status"; witnessId: string; status: string };
+  | { type: "witness.status"; witnessId: string; status: string }
+  | { type: "proposal.updated"; proposalSeq: number };
 
 export class SequencerStartupError extends Error {
   readonly code: string;
@@ -144,6 +146,8 @@ export class Sequencer {
   private sealedSize = 0;
   private readonly sealed = new Map<number, Sealed>();
   private readonly intentSeq = new Map<string, number>();
+  /** accountRef -> seqs (ascending) of entries that touch it, for account views. */
+  private readonly accountIndex = new Map<string, number[]>();
   private readonly peers: Peer[];
   private rejections = new Map<string, { size: number; seq: number | null; code: string }>();
   private readOnlyReason: string | null = null;
@@ -259,6 +263,7 @@ export class Sequencer {
   /** Rebuilds the state of entries [0, size) from scratch, each at its sealing checkpoint's time. */
   private replaySealed(size: number): State {
     const state = initialState(this.opts.network.logId);
+    this.accountIndex.clear();
     const sizes = [...this.sealed.keys()].sort((a, b) => a - b);
     let k = 0;
     for (let seq = 0; seq < size; seq++) {
@@ -266,7 +271,7 @@ export class Sequencer {
       const sealing = this.sealed.get(sizes[k] ?? -1);
       if (sealing === undefined)
         throw new SequencerStartupError("corrupt-log", `seq ${String(seq)} unsealed`);
-      const r = applyEntry(state, this.entries[seq], { now: sealing.scp.timestamp });
+      const r = this.applyIndexed(state, this.entries[seq] as Entry, sealing.scp.timestamp);
       if (!r.ok) {
         throw new SequencerStartupError(
           "corrupt-log",
@@ -275,6 +280,36 @@ export class Sequencer {
       }
     }
     return state;
+  }
+
+  /** Accounts an entry touches, judged against the state before it is applied. */
+  private touchedBefore(state: State, e: Entry): string[] {
+    return accountsTouched(e, state);
+  }
+
+  private indexAdd(seq: number, before: string[], after: State, e: Entry): void {
+    const refs = new Set(before);
+    if (e.signed.kind === "PROPOSE")
+      for (const a of proposalAccounts(after, seq, after)) refs.add(a);
+    for (const ref of refs) {
+      const list = this.accountIndex.get(ref) ?? [];
+      list.push(seq);
+      this.accountIndex.set(ref, list);
+    }
+  }
+
+  private indexTruncate(fromSeq: number): void {
+    for (const [ref, list] of this.accountIndex) {
+      while ((list.at(-1) ?? -1) >= fromSeq) list.pop();
+      if (list.length === 0) this.accountIndex.delete(ref);
+    }
+  }
+
+  private applyIndexed(state: State, e: Entry, now: string): ApplyResult {
+    const before = this.touchedBefore(state, e);
+    const r = applyEntry(state, e, { now });
+    if (r.ok) this.indexAdd(e.seq, before, state, e);
+    return r;
   }
 
   /** Spec 03 §11: if quorum is impossible with the configured keys, refuse writes. */
@@ -328,6 +363,15 @@ export class Sequencer {
 
   entry(seq: number): Entry | undefined {
     return this.entries[seq];
+  }
+
+  /** Seqs of entries touching an account (committed and pending), ascending. */
+  accountSeqs(accountRef: string): number[] {
+    return [...(this.accountIndex.get(accountRef) ?? [])];
+  }
+
+  entryRange(from: number, limit: number): Entry[] {
+    return this.entries.slice(from, from + limit);
   }
 
   seqOf(intentId: string): number | undefined {
@@ -460,6 +504,7 @@ export class Sequencer {
         ? { status: 200, body: { intentId, status: "valid" } }
         : { status: 422, body: { code: r.code, intentId } };
     }
+    const touched = this.touchedBefore(this.pendingState, entry);
     const r = applyEntry(this.pendingState, entry, { now });
     if (!r.ok) return { status: 422, body: { code: r.code, intentId } };
     const data = entryLeafData(entry);
@@ -474,6 +519,10 @@ export class Sequencer {
     this.entries.push(entry);
     this.tree.append(leaf);
     this.intentSeq.set(intentId, entry.seq);
+    this.indexAdd(entry.seq, touched, this.pendingState, entry);
+    const proposalSeq =
+      entry.signed.kind === "PROPOSE" ? entry.seq : field(entry.signed.body, "proposalSeq");
+    if (typeof proposalSeq === "number") this.emit({ type: "proposal.updated", proposalSeq });
     if (this.entries.length - this.sealedSize >= this.maxBatch) void this.tick();
     return { status: 202, body: { intentId, status: "pending", seq: entry.seq } };
   }
@@ -496,14 +545,13 @@ export class Sequencer {
     now: string,
     alwaysPersist: boolean,
   ): Promise<State> {
-    const state = structuredClone(
-      fromSeq === this.sealedSize ? this.sealedState : this.replaySealed(fromSeq),
-    );
+    const state = structuredClone(this.sealedState);
+    this.indexTruncate(fromSeq);
     const kept: Entry[] = [];
     const rejected = [...extraRejections];
     for (const e of tail) {
       const cand: Entry = { seq: fromSeq + kept.length, signed: e.signed, sig: e.sig };
-      const r = applyEntry(state, cand, { now });
+      const r = this.applyIndexed(state, cand, now);
       if (r.ok) kept.push(cand);
       else
         rejected.push({

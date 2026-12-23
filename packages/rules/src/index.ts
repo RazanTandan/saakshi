@@ -2,6 +2,7 @@
 export { REJECTION_CODES, type RejectionCode } from "./codes.ts";
 export { applyEntry, type ApplyContext, type ApplyResult } from "./engine.ts";
 export { isCoopRole, isValidRoleOrg, mayPropose, mayUseKind } from "./permissions.ts";
+export { canApprove, isReady } from "./proposals.ts";
 export { replay, type ReplayStep, type ReplayResult } from "./replay.ts";
 export {
   activeHolds,
