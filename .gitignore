@@ -27,3 +27,7 @@ Thumbs.db
 # test artifacts
 playwright-report/
 test-results/
+
+# Private working notes (kept local, never pushed)
+research/
+planning/

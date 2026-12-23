@@ -5,11 +5,11 @@
 <!-- CI badge goes here once the GitHub repository exists:
 [![CI](https://github.com/<user>/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/<user>/saakshi/actions/workflows/ci.yml) -->
 
-> 🚧 **Status:** Milestone 0 (repository and tooling). Not usable yet. Portfolio project with synthetic data only.
+> 🚧 **Status:** Milestone 1 done (Merkle log, signed checkpoints, canonical JSON). Not usable yet. Portfolio project with synthetic data only.
 
 ## The problem
 
-Nepal's cooperative crisis left about **60,000 depositors** unable to get their savings back. Police recorded **Rs 11.68 bn in cooperative fraud across 101 cases in FY 2023/24 alone**. A recurring pattern: a few insiders controlled both the money **and the records**, so fraud surfaced only years later, at collapse. ([research + sources](research/RESEARCH_REPORT.md))
+Nepal's cooperative crisis left about **60,000 depositors** unable to get their savings back. Police recorded **Rs 11.68 bn in cooperative fraud across 101 cases in FY 2023/24 alone**. A recurring pattern: a few insiders controlled both the money **and the records**, so fraud surfaced only years later, at collapse. Sources: [Nepal News explainer](https://english.nepalnews.com/s/explainers/nepals-cooperative-scam-billions-embezzled-lives-ruined-reforms-stalled/), [The Kathmandu Post, 27 Apr 2026](https://kathmandupost.com/money/2026/04/27/nepal-sets-up-recovery-mechanism-for-troubled-cooperatives); Nepal Police figures as compiled in [Lohani (2025), JAAR 12(1)](https://doi.org/10.3126/jaar.v12i1.85153).
 
 ## The idea
 
@@ -24,17 +24,15 @@ Saakshi ("witness") records every transaction in an append-only **Merkle-tree lo
 
 - A teller pocketing cash **without recording it** is only _detectable_ (if the member checks their receipt), not preventable.
 - A board that **legally** approves reckless loans or investments: Saakshi makes them visible faster, but can't stop them.
-- Collusion of enough approvers, or of the cooperative with 2 of 3 witnesses; regulator capture; asset recovery.
-
-Full list: [planning/01_SOLUTION_SELECTION.md §4](planning/01_SOLUTION_SELECTION.md).
+- Collusion of enough approvers, or of the cooperative with 2 of 3 witnesses; regulator capture.
+- Asset stripping, asset recovery and enforcement after the fact.
 
 ## Repository layout
 
 ```
 apps/       api (sequencer) · witness · web (staff app + member portal)
 packages/   tlog (Merkle log) · rules (deterministic ledger rules) · shared · config
-docs/       ADRs, project brief          research/   Phase 1 research
-planning/   solution selection, threat model, architecture, spec/ (normative design)
+docs/       architecture decision records (ADRs), project brief
 ```
 
 ## Development
@@ -48,9 +46,6 @@ pnpm check        # format + lint + typecheck + tests (what CI runs)
 
 ## Documentation
 
-- [Research report](research/RESEARCH_REPORT.md): the problem, verified statistics, fraud taxonomy, law, prior art
-- [Threat model](planning/02_THREAT_MODEL.md)
-- [Specification](planning/spec/README.md)
 - [Architecture Decision Records](docs/adr/README.md)
 
 ## License
