@@ -9,3 +9,4 @@ planning
 docs/PROJECT_BRIEF.md
 # third-party test vectors must stay byte-exact
 **/test/vectors/**
+apps/witness/drizzle

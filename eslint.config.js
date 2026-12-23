@@ -64,6 +64,11 @@ export default tseslint.config(
     },
   },
   {
+    // Fastify handlers and test callbacks are async by convention, even without an await.
+    files: ["apps/**/*.ts", "**/test/**/*.ts"],
+    rules: { "@typescript-eslint/require-await": "off" },
+  },
+  {
     // BROWSER-SAFETY GUARD: tlog and rules run in the member portal (browser) too.
     files: ["packages/tlog/src/**/*.ts", "packages/rules/src/**/*.ts"],
     rules: {

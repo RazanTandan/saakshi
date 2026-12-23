@@ -1,0 +1,156 @@
+/**
+ * HTTP API of one witness (Spec 03 §4, §8, §9). Mount standalone or under a prefix, e.g.
+ * `app.register(witnessPlugin, { witness, prefix: "/w/regulator" })` for the co-hosted demo.
+ */
+import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
+import { b64, signedCheckpointToJson } from "@saakshi/tlog";
+import type { Reply, Witness } from "./witness.ts";
+
+export interface WitnessPluginOptions {
+  witness: Witness;
+}
+
+const MAX_PAGE = 500;
+
+function send(reply: FastifyReply, r: Reply): FastifyReply {
+  return reply.code(r.status).send(r.body);
+}
+
+function int(value: unknown): number | null {
+  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,15})$/.test(value)) return null;
+  return Number(value);
+}
+
+/** bigint-safe JSON: amounts become decimal strings, Maps/Sets become plain JSON. */
+function toJson(value: unknown): unknown {
+  if (typeof value === "bigint") return value.toString();
+  if (value instanceof Uint8Array) return b64.encode(value);
+  if (value instanceof Map)
+    return Object.fromEntries([...value].map(([k, v]) => [String(k), toJson(v)]));
+  if (value instanceof Set) return [...value].map(toJson);
+  if (Array.isArray(value)) return value.map(toJson);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toJson(v)]));
+  }
+  return value;
+}
+
+export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
+  app: FastifyInstance,
+  { witness },
+) => {
+  // --- writes -------------------------------------------------------------
+  app.post("/v1/checkpoints", async (req, reply) => send(reply, await witness.submit(req.body)));
+  app.post("/v1/vetoes", async (req, reply) => send(reply, await witness.submitVeto(req.body)));
+
+  // --- liveness (no DB: the uptime pinger must not wake the database) ------
+  app.get("/v1/health/live", async () => ({ ok: true, witnessId: witness.id }));
+  app.get("/v1/health/ready", async (_req, reply) => {
+    try {
+      await witness.store.ping();
+      return { ok: true };
+    } catch {
+      return reply.code(503).send({ ok: false });
+    }
+  });
+
+  // --- reads --------------------------------------------------------------
+  app.get("/v1/state", async () => witness.getState());
+
+  app.get("/v1/checkpoint", async (_req, reply) => {
+    const latest = witness.latestCheckpoint();
+    if (latest === null) return reply.code(404).send({ error: "no-checkpoint" });
+    return { ...latest.json, committed: latest.committed };
+  });
+
+  app.get("/v1/entries", async (req, reply) => {
+    const q = req.query as Record<string, unknown>;
+    const from = int(q["from"] ?? "0");
+    const limit = int(q["limit"] ?? "100");
+    if (from === null || limit === null || limit < 1 || limit > MAX_PAGE) {
+      return reply.code(400).send({ error: "bad-request" });
+    }
+    const rows = await witness.store.getEntries(from, limit);
+    return { entries: rows.map((r) => JSON.parse(r.entryJcs) as unknown) };
+  });
+
+  app.get("/v1/proofs/inclusion", async (req, reply) => {
+    const q = req.query as Record<string, unknown>;
+    const seq = int(q["seq"]);
+    const size = int(q["size"]);
+    const proof = seq === null || size === null ? null : witness.inclusionProof(seq, size);
+    if (proof === null) return reply.code(400).send({ error: "bad-request" });
+    return { seq, size, proof: proof.map((h) => b64.encode(h)) };
+  });
+
+  app.get("/v1/proofs/consistency", async (req, reply) => {
+    const q = req.query as Record<string, unknown>;
+    const first = int(q["first"]);
+    const second = int(q["second"]);
+    const proof =
+      first === null || second === null ? null : witness.consistencyProof(first, second);
+    if (proof === null) return reply.code(400).send({ error: "bad-request" });
+    return { first, second, proof: proof.map((h) => b64.encode(h)) };
+  });
+
+  app.get("/v1/accounts/:accountRef", async (req, reply) => {
+    const { accountRef } = req.params as { accountRef: string };
+    if (!/^[A-Za-z0-9_-]{43}$/.test(accountRef))
+      return reply.code(400).send({ error: "bad-request" });
+    const checkpoint = witness.latestCommitted();
+    if (checkpoint === null) return reply.code(404).send({ error: "no-committed-checkpoint" });
+    const size = checkpoint.treeSize;
+    const seqs = (await witness.store.accountSeqs(accountRef)).filter((s) => s < size);
+    const rows = await witness.store.getEntriesBySeqs(seqs);
+    const entries = rows.map((r) => JSON.parse(r.entryJcs) as { signed: { body: unknown } });
+    // Include each referenced PROPOSE entry so the browser can see what was approved/executed.
+    const referenced = new Set<number>();
+    for (const e of entries) {
+      const p = (e.signed.body as { proposalSeq?: unknown }).proposalSeq;
+      if (typeof p === "number" && p < size && !seqs.includes(p)) referenced.add(p);
+    }
+    const extra = await witness.store.getEntriesBySeqs([...referenced]);
+    const all = [...rows, ...extra].sort((a, b) => a.seq - b.seq);
+    return {
+      accountRef,
+      checkpoint: signedCheckpointToJson(checkpoint),
+      entries: all.map((r) => ({
+        entry: JSON.parse(r.entryJcs) as unknown,
+        proof: (witness.inclusionProof(r.seq, size) ?? []).map((h) => b64.encode(h)),
+      })),
+    };
+  });
+
+  app.get("/v1/proposals", async (req) => {
+    const q = req.query as Record<string, unknown>;
+    const status = typeof q["status"] === "string" ? q["status"] : undefined;
+    const flag = typeof q["flag"] === "string" ? q["flag"] : undefined;
+    const proposals = [...witness.rules.proposals.values()].filter(
+      (p) =>
+        (status === undefined || p.status === status) &&
+        (flag === undefined || (p.flags as string[]).includes(flag)),
+    );
+    return { proposals: toJson(proposals) };
+  });
+
+  app.get("/v1/summary", async () => {
+    const s = witness.rules;
+    let deposits = 0n;
+    for (const a of s.accounts.values()) deposits += a.balance;
+    let outstanding = 0n;
+    for (const l of s.loans.values()) outstanding += l.outstanding;
+    const open = [...s.proposals.values()].filter((p) => p.status === "OPEN");
+    return toJson({
+      size: witness.size,
+      accounts: s.accounts.size,
+      totalBalancesPaisa: deposits,
+      loansOutstandingPaisa: outstanding,
+      openProposals: open.length,
+      flaggedOpenProposals: open.filter((p) => p.flags.length > 0).length,
+      cashVariances: s.cashVariances.filter((v) => v.expected !== v.counted),
+      alerts: await witness.store.countAlerts(),
+    });
+  });
+
+  app.get("/v1/alerts", async () => ({ alerts: await witness.store.listAlerts(200) }));
+};
