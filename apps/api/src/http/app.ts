@@ -12,9 +12,10 @@ import Fastify, {
   type FastifyRequest,
   type FastifyServerOptions,
 } from "fastify";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
 import { z } from "zod";
 import type { NetworkConfig } from "@saakshi/config";
-import { zPublicKey } from "@saakshi/shared";
 import { DUMMY_HASH, verifyPassword } from "../auth/password.ts";
 import type { Sequencer } from "../sequencer.ts";
 import type { StaffRole, StaffRow, StaffStore } from "../staff-store.ts";
@@ -23,7 +24,9 @@ import { checkPiiKeys, type PiiKeys } from "../pii.ts";
 import { toJson } from "./json.ts";
 import { registerLedgerRoutes } from "./ledger.ts";
 import { registerMemberRoutes } from "./members.ts";
+import { openApiDocument } from "./openapi.ts";
 import { problem } from "./problem.ts";
+import { zLogin, zStaffKey } from "./schemas.ts";
 import { RateLimiter } from "./rate-limit.ts";
 
 export const SESSION_COOKIE = "saakshi_sid";
@@ -56,12 +59,11 @@ declare module "fastify" {
   interface FastifyRequest {
     auth: AuthedStaff | null;
   }
+  interface FastifyInstance {
+    /** Every route registered, for the OpenAPI coverage test. */
+    routeList: { method: string; url: string }[];
+  }
 }
-
-const zLogin = z.strictObject({
-  username: z.string().min(1).max(64),
-  password: z.string().min(1).max(256),
-});
 
 function tokenHash(token: string): string {
   return bytesToHex(sha256(new TextEncoder().encode(token)));
@@ -114,6 +116,13 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     trustProxy: true,
   });
   app.decorateRequest("auth", null);
+  const routeList: { method: string; url: string }[] = [];
+  app.decorate("routeList", routeList);
+  app.addHook("onRoute", (r) => {
+    for (const m of Array.isArray(r.method) ? r.method : [r.method]) {
+      routeList.push({ method: String(m), url: r.url });
+    }
+  });
 
   app.addHook("onSend", async (_req, reply) => {
     reply.header("x-content-type-options", "nosniff");
@@ -260,7 +269,7 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   app.post("/v1/staff/me/key", { preHandler: requireStaff() }, async (req, reply) => {
     const auth = req.auth;
     if (auth === null) return problem(reply, 401, "unauthenticated");
-    const parsed = z.strictObject({ publicKey: zPublicKey }).safeParse(req.body);
+    const parsed = zStaffKey.safeParse(req.body);
     if (!parsed.success) return problem(reply, 400, "validation", z.prettifyError(parsed.error));
     if (seq.state.activeKeyByPerson.has(auth.staff.personId)) {
       return problem(reply, 409, "conflict", "You already have an active key; ask for a rotation");
@@ -334,6 +343,14 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
       clock,
     });
   }
+
+  // --- docs -----------------------------------------------------------------
+
+  const doc = openApiDocument();
+  app.get("/v1/openapi.json", async () => doc);
+  // Static mode: serve our document as-is; nothing is generated from route schemas.
+  await app.register(swagger, { mode: "static", specification: { document: doc as never } });
+  await app.register(swaggerUi, { routePrefix: "/docs", staticCSP: true });
 
   // --- health ---------------------------------------------------------------
 

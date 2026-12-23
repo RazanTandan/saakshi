@@ -1,0 +1,1016 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Saakshi sequencer API",
+    "version": "0.1.0",
+    "description": "Staff API of the Saakshi cooperative ledger. Money is in paisa as decimal strings. Errors are RFC 9457 problems. Writes are signed entries; see docs/adr."
+  },
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Sessions, configuration and staff keys"
+    },
+    {
+      "name": "ledger",
+      "description": "Signed entries, proposals, proofs"
+    },
+    {
+      "name": "members",
+      "description": "Member PII (off-log)"
+    },
+    {
+      "name": "ops",
+      "description": "Health and documentation"
+    }
+  ],
+  "paths": {
+    "/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in; sets the session cookie and returns a CSRF token",
+        "description": "Sign in; sets the session cookie and returns a CSRF token. Public.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in"
+          },
+          "401": {
+            "description": "Wrong username or password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (5/min per IP, 20/hour per username)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign out",
+        "description": "Sign out.",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          }
+        }
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The signed-in staff member and their on-log key status",
+        "description": "The signed-in staff member and their on-log key status.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff member"
+          }
+        }
+      }
+    },
+    "/v1/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Network configuration and current policy",
+        "description": "Network configuration and current policy. Public.",
+        "responses": {
+          "200": {
+            "description": "Configuration"
+          }
+        }
+      }
+    },
+    "/v1/staff/me/key": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Register a public key, pending a GOV_ADD_KEY proposal",
+        "description": "Register a public key, pending a GOV_ADD_KEY proposal.",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "publicKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "publicKey"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Pending"
+          },
+          "409": {
+            "description": "Already has an active key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/intents": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Submit a signed entry (authenticated by its signature; no session)",
+        "description": "Submit a signed entry (authenticated by its signature; no session). Authenticated by the entry signature.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "description": "true to validate only",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "signed": {
+                    "type": "object",
+                    "properties": {
+                      "v": {
+                        "type": "number",
+                        "const": 1
+                      },
+                      "logId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{3,64}$"
+                      },
+                      "intentId": {
+                        "type": "string",
+                        "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "GENESIS",
+                          "DEPOSIT",
+                          "WITHDRAWAL",
+                          "LOAN_REPAYMENT",
+                          "PROPOSE",
+                          "APPROVE",
+                          "VETO",
+                          "CANCEL",
+                          "EXECUTE"
+                        ]
+                      },
+                      "keyId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{3,64}$"
+                      },
+                      "signedAt": {
+                        "type": "string"
+                      },
+                      "body": {}
+                    },
+                    "required": [
+                      "v",
+                      "logId",
+                      "intentId",
+                      "kind",
+                      "keyId",
+                      "signedAt",
+                      "body"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sig": {
+                    "type": "string",
+                    "description": "base64url Ed25519 signature over 'saakshi/v1/entry\\n' + JCS(signed)"
+                  }
+                },
+                "required": [
+                  "signed",
+                  "sig"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already known: current status, or dry-run result"
+          },
+          "202": {
+            "description": "Accepted, pending commit (seq is provisional until committed)"
+          },
+          "422": {
+            "description": "Rejected by the rules; `code` says why",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Read-only mode",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/intents/{intentId}": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Intent status; once committed, the checkpoint and inclusion proof",
+        "description": "Intent status; once committed, the checkpoint and inclusion proof. Public.",
+        "parameters": [
+          {
+            "name": "intentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status"
+          },
+          "404": {
+            "description": "Unknown intent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/{accountRef}": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Balance, holds, loans and recent entries of an account",
+        "description": "Balance, holds, loans and recent entries of an account.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accountRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account"
+          },
+          "404": {
+            "description": "No such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/proposals": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Proposals; `canApprove` marks those the caller can approve",
+        "description": "Proposals; `canApprove` marks those the caller can approve.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "open | ready | executed | vetoed | cancelled | expired",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "description": "action type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "flag",
+            "in": "query",
+            "required": false,
+            "description": "RELATED_PARTY | LARGE | EXPOSURE_LIMIT",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "from nextCursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1-100",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of proposals"
+          }
+        }
+      }
+    },
+    "/v1/proposals/{seq}": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "One proposal",
+        "description": "One proposal.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposal"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/entries": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Log entries in order",
+        "description": "Log entries in order. Roles: MANAGER, BOARD.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "first seq",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1-100",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of entries"
+          }
+        }
+      }
+    },
+    "/v1/entries/{seq}": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "One entry; with an inclusion proof once committed",
+        "description": "One entry; with an inclusion proof once committed.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entry"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/checkpoint": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Latest committed checkpoint with its cosignatures",
+        "description": "Latest committed checkpoint with its cosignatures. Public.",
+        "responses": {
+          "200": {
+            "description": "Checkpoint"
+          },
+          "404": {
+            "description": "Nothing committed yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/proofs/consistency": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "RFC 9162 consistency proof between two committed sizes",
+        "description": "RFC 9162 consistency proof between two committed sizes. Public.",
+        "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "description": "older size",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "second",
+            "in": "query",
+            "required": false,
+            "description": "newer size",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proof"
+          },
+          "400": {
+            "description": "Sizes out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/summary": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Coop totals, proposals and witness status",
+        "description": "Coop totals, proposals and witness status. Roles: MANAGER, BOARD.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary"
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Server-sent events: intent.committed, intent.rejected, proposal.updated, witness.status",
+        "description": "Server-sent events: intent.committed, intent.rejected, proposal.updated, witness.status.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/event-stream"
+          }
+        }
+      }
+    },
+    "/v1/members": {
+      "post": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Onboard a member; returns the card once (never stored)",
+        "description": "Onboard a member; returns the card once (never stored). Roles: TELLER, MANAGER.",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "fullNameNe": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "nid": {
+                    "type": "string",
+                    "pattern": "^[0-9A-Za-z\\- ]{5,30}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9\\- ]{7,20}$"
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "dob": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "kyc": {
+                    "type": "object",
+                    "properties": {
+                      "mime": {
+                        "type": "string",
+                        "enum": [
+                          "image/jpeg",
+                          "image/png",
+                          "application/pdf"
+                        ]
+                      },
+                      "dataBase64": {
+                        "type": "string",
+                        "minLength": 4,
+                        "maxLength": 2796207
+                      }
+                    },
+                    "required": [
+                      "mime",
+                      "dataBase64"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "fullName",
+                  "nid",
+                  "kyc"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Member and card"
+          },
+          "409": {
+            "description": "NID already registered",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Search by name or member number (access is logged)",
+        "description": "Search by name or member number (access is logged). Roles: TELLER, MANAGER, BOARD.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "2-60 characters",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matches"
+          }
+        }
+      }
+    },
+    "/v1/members/{id}": {
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Member detail, NID masked (access is logged)",
+        "description": "Member detail, NID masked (access is logged). Roles: TELLER, MANAGER, BOARD.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/members/{id}/related-parties": {
+      "post": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Declare a relationship between an insider and a member",
+        "description": "Declare a relationship between an insider and a member. Roles: BOARD, MANAGER.",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "insiderStaffId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "relationship": {
+                    "type": "string",
+                    "enum": [
+                      "SELF",
+                      "SPOUSE",
+                      "PARENT",
+                      "CHILD",
+                      "SIBLING",
+                      "BUSINESS_PARTNER",
+                      "OTHER"
+                    ]
+                  }
+                },
+                "required": [
+                  "insiderStaffId",
+                  "relationship"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Declared"
+          },
+          "404": {
+            "description": "Member or staff not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health/live": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Process liveness (never touches the database)",
+        "description": "Process liveness (never touches the database). Public.",
+        "responses": {
+          "200": {
+            "description": "Alive"
+          }
+        }
+      }
+    },
+    "/v1/health/ready": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Database, witnesses, committed size, mode",
+        "description": "Database, witnesses, committed size, mode. Public.",
+        "responses": {
+          "200": {
+            "description": "Ready"
+          },
+          "503": {
+            "description": "Database unreachable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "This document",
+        "description": "This document. Public.",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "saakshi_sid"
+      },
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token"
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "description": "RFC 9457 problem details",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "description": "Rules rejection code (Spec 02 §9) or API code"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "intentId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

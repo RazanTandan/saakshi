@@ -23,6 +23,7 @@ import {
 import type { Sequencer } from "../sequencer.ts";
 import type { StaffRole, StaffStore } from "../staff-store.ts";
 import { problem } from "./problem.ts";
+import { zNewMember, zRelatedParty } from "./schemas.ts";
 
 type Guard = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
@@ -34,38 +35,6 @@ export interface MemberRouteDeps {
   sequencer: Sequencer;
   clock: () => number;
 }
-
-const zNewMember = z.strictObject({
-  fullName: z.string().trim().min(1).max(120),
-  fullNameNe: z.string().trim().min(1).max(120).optional(),
-  nid: z.string().regex(/^[0-9A-Za-z\- ]{5,30}$/, "5-30 letters, digits, spaces or dashes"),
-  phone: z
-    .string()
-    .regex(/^\+?[0-9\- ]{7,20}$/)
-    .optional(),
-  address: z.string().trim().min(1).max(200).optional(),
-  dob: z.iso.date().optional(),
-  kyc: z.strictObject({
-    mime: z.enum(["image/jpeg", "image/png", "application/pdf"]),
-    dataBase64: z
-      .string()
-      .min(4)
-      .max(Math.ceil((KYC_MAX_BYTES * 4) / 3) + 4),
-  }),
-});
-
-const zRelatedParty = z.strictObject({
-  insiderStaffId: z.string().min(1).max(40),
-  relationship: z.enum([
-    "SELF",
-    "SPOUSE",
-    "PARENT",
-    "CHILD",
-    "SIBLING",
-    "BUSINESS_PARTNER",
-    "OTHER",
-  ]),
-});
 
 export function registerMemberRoutes(app: FastifyInstance, deps: MemberRouteDeps): void {
   const { members, pii, sequencer: seq } = deps;

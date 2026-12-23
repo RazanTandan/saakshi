@@ -10,3 +10,5 @@ docs/PROJECT_BRIEF.md
 # third-party test vectors must stay byte-exact
 **/test/vectors/**
 apps/witness/drizzle
+apps/api/drizzle
+apps/api/openapi.json
