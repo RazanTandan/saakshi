@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Short records of significant decisions: context, decision, consequences. Format: [Michael Nygard's ADR template](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
+
+| ADR                                                               | Title                                                         | Status   |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
+| [0001](0001-verifiable-log-instead-of-blockchain.md)              | Verifiable log + validating witnesses instead of blockchain   | Accepted |
+| [0002](0002-rfc9162-merkle-tree.md)                               | RFC 9162 Merkle tree and proofs                               | Accepted |
+| [0003](0003-ed25519-canonical-json-domain-separation.md)          | Ed25519 + RFC 8785 canonical JSON + domain-separated signing  | Accepted |
+| [0004](0004-one-signer-per-entry-on-log-proposals.md)             | One signer per entry; multi-party actions as on-log proposals | Accepted |
+| [0005](0005-shared-deterministic-rules-engine.md)                 | Shared deterministic rules engine                             | Accepted |
+| [0006](0006-signature-authenticated-writes-witness-served-uis.md) | Signature-authenticated writes and witness-served UIs         | Accepted |
+| [0007](0007-zero-cost-hosting.md)                                 | $0 hosting: co-hosted demo vs separated local                 | Accepted |
+| [0008](0008-toolchain-pins.md)                                    | Toolchain pins (TypeScript 6.0, pnpm 12)                      | Accepted |
