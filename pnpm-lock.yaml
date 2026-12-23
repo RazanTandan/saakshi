@@ -224,9 +224,39 @@ importers:
 
   packages/config: {}
 
-  packages/rules: {}
+  packages/rules:
+    dependencies:
+      '@noble/curves':
+        specifier: 2.5.2
+        version: 2.5.2
+      '@noble/hashes':
+        specifier: 2.5.1
+        version: 2.5.1
+      '@saakshi/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@scure/base':
+        specifier: 2.5.1
+        version: 2.5.1
+    devDependencies:
+      '@saakshi/tlog':
+        specifier: workspace:*
+        version: link:../tlog
 
-  packages/shared: {}
+  packages/shared:
+    dependencies:
+      '@noble/curves':
+        specifier: 2.5.2
+        version: 2.5.2
+      '@noble/hashes':
+        specifier: 2.5.1
+        version: 2.5.1
+      '@scure/base':
+        specifier: 2.5.1
+        version: 2.5.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/tlog:
     dependencies:
@@ -1120,6 +1150,9 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
 snapshots:
 
   '@babel/helper-string-parser@7.29.20': {}
@@ -1862,3 +1895,5 @@ snapshots:
   word-wrap@1.2.5: {}
 
   yocto-queue@0.1.0: {}
+
+  zod@4.6.7: {}
