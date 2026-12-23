@@ -1,0 +1,66 @@
+// @ts-check
+import js from "@eslint/js";
+import tseslint from "typescript-eslint";
+import globals from "globals";
+
+export default tseslint.config(
+  {
+    ignores: ["**/node_modules/**", "**/dist/**", "**/coverage/**", "**/.pnpm-store/**"],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        projectService: { allowDefaultProject: ["*.js", "*.mjs"] },
+        tsconfigRootDir: import.meta.dirname,
+      },
+      globals: { ...globals.node },
+    },
+    rules: {
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
+      eqeqeq: ["error", "always"],
+      "no-console": ["warn", { allow: ["warn", "error"] }],
+    },
+  },
+  {
+    // DETERMINISM GUARD (spec 02 §1, 06 §1): the rules engine must produce identical
+    // results on the sequencer and every witness. No clock, randomness, floats or locale.
+    files: ["packages/rules/src/**/*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { name: "Date", message: "rules must use ctx.now, never the system clock" },
+        { name: "performance", message: "no timing APIs in rules" },
+        { name: "crypto", message: "no randomness in rules" },
+        { name: "Intl", message: "no locale-dependent behaviour in rules" },
+        { name: "parseFloat", message: "money is bigint paisa; no floats" },
+        { name: "setTimeout", message: "rules are synchronous and pure" },
+        { name: "setInterval", message: "rules are synchronous and pure" },
+        { name: "process", message: "rules must not read the environment" },
+      ],
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "no randomness in rules" },
+        { object: "Number", property: "parseFloat", message: "money is bigint paisa; no floats" },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='toLocaleString']",
+          message: "no locale-dependent formatting in rules",
+        },
+        {
+          selector: "Literal[raw=/^[0-9]*\\.[0-9]+([eE][-+]?[0-9]+)?$/]",
+          message: "no float literals in rules (use bigint paisa)",
+        },
+      ],
+    },
+  },
+  {
+    files: ["**/*.js", "**/*.mjs"],
+    ...tseslint.configs.disableTypeChecked,
+  },
+);

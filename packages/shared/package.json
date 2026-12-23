@@ -1,0 +1,14 @@
+{
+  "name": "@saakshi/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared schemas, canonical JSON, signing helpers and i18n strings",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+.pnpm-store
+# research & planning docs are hand-formatted prose
+research
+planning
+docs/PROJECT_BRIEF.md

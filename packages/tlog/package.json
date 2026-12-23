@@ -1,0 +1,14 @@
+{
+  "name": "@saakshi/tlog",
+  "version": "0.0.0",
+  "private": true,
+  "description": "RFC 9162 Merkle tree, inclusion/consistency proofs, checkpoints and cosignatures",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

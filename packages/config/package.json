@@ -1,0 +1,14 @@
+{
+  "name": "@saakshi/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed loader and runtime checks for network configuration",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}
