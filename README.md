@@ -2,8 +2,7 @@
 
 **A witnessed, tamper-evident ledger for Nepal's savings & credit cooperatives.**
 
-<!-- CI badge goes here once the GitHub repository exists:
-[![CI](https://github.com/<user>/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/<user>/saakshi/actions/workflows/ci.yml) -->
+[![CI](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml)
 
 > 🚧 **Status:** Milestone 1 done (Merkle log, signed checkpoints, canonical JSON). Not usable yet. Portfolio project with synthetic data only.
 
