@@ -12,7 +12,9 @@ beforeEach(resetClock);
 const FAST = { m: 256, t: 1, p: 1 }; // test-only argon2 cost
 const ALICE = acct("alice");
 
-async function setup(): Promise<{ net: Net; app: FastifyInstance; staff: DrizzleStaffStore }> {
+async function setup(
+  extra: { intentLimitPerKey?: number } = {},
+): Promise<{ net: Net; app: FastifyInstance; staff: DrizzleStaffStore }> {
   const net = await openNet();
   await net.seq.tick();
   const staff = new DrizzleStaffStore(net.db.db);
@@ -38,6 +40,7 @@ async function setup(): Promise<{ net: Net; app: FastifyInstance; staff: Drizzle
     network: network(),
     clock: () => clock.ms,
     corsOrigins: ["https://regulator.example"],
+    ...extra,
   });
   return { net, app, staff };
 }
@@ -114,7 +117,10 @@ describe("auth (step 4.4)", () => {
   it("rate-limits logins per IP (5/min) and per username (20/hour)", async () => {
     const { app } = await setup();
     for (let i = 0; i < 5; i++) expect((await login(app, "s-teller")).res.statusCode).toBe(200);
-    expect((await login(app, "s-teller")).res.json()).toMatchObject({ code: "rate-limited" });
+    const refused = (await login(app, "s-teller")).res;
+    expect(refused.json()).toMatchObject({ code: "rate-limited" });
+    expect(Number(refused.headers["retry-after"])).toBeGreaterThanOrEqual(1);
+    expect(Number(refused.headers["retry-after"])).toBeLessThanOrEqual(60);
     clock.ms += 60_000;
     expect((await login(app, "s-teller")).res.statusCode).toBe(200);
     for (let i = 0; i < 14; i++) await login(app, "s-manager", `10.1.0.${String(i)}`);
@@ -348,6 +354,22 @@ describe("intents (step 4.4)", () => {
       ).statusCode;
     }
     expect(last).toBe(429);
+  });
+
+  it("takes a configured per-key intent limit and says when to retry", async () => {
+    const { net, app } = await setup({ intentLimitPerKey: 3 });
+    const send = async () => {
+      const e = openProposal(net);
+      return app.inject({
+        method: "POST",
+        url: "/v1/intents?dryRun=true",
+        payload: { signed: e.signed, sig: e.sig },
+      });
+    };
+    for (let i = 0; i < 3; i++) expect((await send()).statusCode).toBe(200);
+    const r = await send();
+    expect(r.statusCode).toBe(429);
+    expect(r.headers["retry-after"]).toBe("60");
   });
 
   it("refuses writes in read-only mode with a problem", async () => {

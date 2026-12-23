@@ -652,7 +652,7 @@ export class Sequencer {
   private async replicate(): Promise<void> {
     const head = this.sealed.get(this.sealedSize);
     if (head === undefined) return;
-    const lagging = this.peers.filter((p) => !head.cosigs.has(p.client.id));
+    const lagging = this.peers.filter((p) => this.lacksHead(p, head));
     if (lagging.length === 0) return; // idle: no work, no queries
     const before = head.cosigs.size;
     await Promise.all(lagging.map((p) => this.replicateTo(p, head)));
@@ -670,6 +670,15 @@ export class Sequencer {
     }
     const against = [...this.rejections.entries()].filter(([, r]) => r.size === head.scp.treeSize);
     if (against.length >= 2) await this.exclusive(() => this.incident(head, against));
+  }
+
+  /**
+   * A witness needs the head unless it has cosigned it and is not known to be behind it. A stored
+   * cosignature is not enough: a witness whose database was reset (DIVERGED recovery, or an
+   * in-memory witness after a restart) reports a smaller size and is caught up again.
+   */
+  private lacksHead(p: Peer, head: Sealed): boolean {
+    return !head.cosigs.has(p.client.id) || (p.size !== null && p.size < head.scp.treeSize);
   }
 
   private batchFor(from: number, head: Sealed): Record<string, unknown> | null {
@@ -696,7 +705,7 @@ export class Sequencer {
   private async replicateTo(p: Peer, head: Sealed): Promise<void> {
     const now = this.clock();
     if (now < p.nextAttemptAt || p.status === "KEY_MISMATCH") return;
-    if (head.cosigs.has(p.client.id)) return;
+    if (!this.lacksHead(p, head)) return;
     const size = await this.knownSize(p);
     if (size === null) {
       this.backoff(p);
@@ -873,6 +882,7 @@ export class Sequencer {
       committedSize: this.committedSize,
       pending: this.size - this.committedSize,
       witnesses: this.witnessStatus(),
+      rssBytes: process.memoryUsage.rss(),
     };
   }
 }

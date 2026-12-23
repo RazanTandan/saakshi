@@ -44,5 +44,5 @@ jobs:
         env:
           ADVERSARIAL_RUNS: "1000"
 
-      - name: Coverage gate (tlog, shared, rules >= 95%; witness see ADR-0010)
+      - name: Coverage gate (tlog, shared, rules >= 95%; witness ADR-0010; api ADR-0012)
         run: pnpm test:coverage

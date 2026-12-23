@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+.local
+.env
+config/network.json
+research
+planning
+coverage
+**/coverage
+apps/web/*
+!apps/web/package.json

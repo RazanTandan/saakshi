@@ -27,6 +27,13 @@ export class RateLimiter {
     return h.count <= this.limit;
   }
 
+  /** Whole seconds until the key's current window ends (for the Retry-After header). */
+  retryAfterSec(key: string): number {
+    const h = this.hits.get(key);
+    if (h === undefined) return 0;
+    return Math.max(1, Math.ceil((h.start + this.windowMs - this.clock()) / 1000));
+  }
+
   private sweep(now: number): void {
     for (const [k, h] of this.hits) if (now - h.start >= this.windowMs) this.hits.delete(k);
   }

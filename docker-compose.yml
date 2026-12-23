@@ -1,0 +1,76 @@
+# Separated stack: Postgres, the sequencer API and three witnesses, each in its own container.
+# UNVERIFIED: Docker was not available on the development machine (see docs/runbook.md).
+#
+#   pnpm setup:local --mode compose --force     # keys, genesis and config/network.json
+#   cp .env.example .env && edit the passwords
+#   docker compose up --build
+#
+# The $0 public demo does not use this file: it runs MODE=cohosted on one free instance (ADR-0007).
+
+x-app: &app
+  build: .
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  volumes:
+    - ./.local:/app/.local:ro
+    - ./config/network.json:/app/config/network.json:ro
+  environment: &app-env
+    LOG_LEVEL: info
+    SECRETS_FILE: /app/.local/secrets.json
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      COOP_DB_PASSWORD: ${COOP_DB_PASSWORD:?set in .env}
+      WITNESS_DB_PASSWORD: ${WITNESS_DB_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres-init.sh:/docker-entrypoint-initdb.d/10-saakshi.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      <<: *app-env
+      MODE: sequencer
+      DATABASE_URL_COOP: postgres://saakshi_coop:${COOP_DB_PASSWORD}@postgres:5432/coop
+      GENESIS_FILE: /app/.local/genesis.json
+      STAFF_FILE: /app/.local/staff.json
+      SECURE_COOKIES: "false" # plain HTTP on localhost; set "true" behind TLS
+
+  witness-regulator:
+    <<: *app
+    environment:
+      <<: *app-env
+      MODE: witness
+      WITNESS_ID: regulator
+      DATABASE_URL: postgres://saakshi_w_regulator:${WITNESS_DB_PASSWORD}@postgres:5432/w_regulator
+
+  witness-auditor:
+    <<: *app
+    environment:
+      <<: *app-env
+      MODE: witness
+      WITNESS_ID: auditor
+      DATABASE_URL: postgres://saakshi_w_auditor:${WITNESS_DB_PASSWORD}@postgres:5432/w_auditor
+
+  witness-federation:
+    <<: *app
+    environment:
+      <<: *app-env
+      MODE: witness
+      WITNESS_ID: federation
+      DATABASE_URL: postgres://saakshi_w_federation:${WITNESS_DB_PASSWORD}@postgres:5432/w_federation
+
+volumes:
+  pgdata:

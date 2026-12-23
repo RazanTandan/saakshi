@@ -44,6 +44,8 @@ export interface ApiOptions {
   corsOrigins?: string[];
   logger?: FastifyServerOptions["logger"];
   heartbeatMs?: number;
+  /** Intents per signing key per minute (default 120); the per-IP limit is at least this. */
+  intentLimitPerKey?: number;
   /** Member onboarding (PII). Both or neither. */
   members?: MembersStore;
   pii?: PiiKeys;
@@ -107,8 +109,19 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   const loginByIp = new RateLimiter(5, 60_000, clock);
   const loginByUser = new RateLimiter(20, 3600_000, clock);
   const perSession = new RateLimiter(120, 60_000, clock);
-  const intentsByKey = new RateLimiter(120, 60_000, clock);
-  const intentsByIp = new RateLimiter(300, 60_000, clock);
+  const intentsByKey = new RateLimiter(opts.intentLimitPerKey ?? 120, 60_000, clock);
+  const intentsByIp = new RateLimiter(Math.max(300, opts.intentLimitPerKey ?? 0), 60_000, clock);
+
+  /** Counts a hit on every limiter; on the first refusal sends 429 with Retry-After (RFC 9110). */
+  function limited(reply: FastifyReply, checks: [RateLimiter, string][]): FastifyReply | null {
+    for (const [limiter, key] of checks) {
+      if (!limiter.hit(key)) {
+        void reply.header("retry-after", String(limiter.retryAfterSec(key)));
+        return problem(reply, 429, "rate-limited");
+      }
+    }
+    return null;
+  }
 
   const app = Fastify({
     logger: opts.logger === undefined || opts.logger === false ? false : opts.logger,
@@ -183,7 +196,8 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     return async (req: FastifyRequest, reply: FastifyReply) => {
       const auth = await authenticate(req);
       if (auth === null) return problem(reply, 401, "unauthenticated");
-      if (!perSession.hit(auth.sessionId)) return problem(reply, 429, "rate-limited");
+      const over = limited(reply, [[perSession, auth.sessionId]]);
+      if (over !== null) return over;
       if (req.method !== "GET" && req.method !== "HEAD") {
         const header = req.headers["x-csrf-token"];
         if (typeof header !== "string" || !constantTimeEqual(header, auth.csrfToken)) {
@@ -218,9 +232,11 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     const parsed = zLogin.safeParse(req.body);
     if (!parsed.success) return problem(reply, 400, "validation", z.prettifyError(parsed.error));
     const { username, password } = parsed.data;
-    if (!loginByIp.hit(req.ip) || !loginByUser.hit(username.toLowerCase())) {
-      return problem(reply, 429, "rate-limited");
-    }
+    const over = limited(reply, [
+      [loginByIp, req.ip],
+      [loginByUser, username.toLowerCase()],
+    ]);
+    if (over !== null) return over;
     const staff = await opts.staff.findByUsername(username);
     // Always run argon2, so response time does not reveal whether the username exists.
     const ok = verifyPassword(password, staff?.passwordHash ?? DUMMY_HASH);
@@ -300,8 +316,11 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     cors(req, reply);
     const signed = (req.body as { signed?: { keyId?: unknown } } | null)?.signed;
     const keyId = typeof signed?.keyId === "string" ? signed.keyId : "?";
-    if (!intentsByIp.hit(req.ip) || !intentsByKey.hit(keyId))
-      return problem(reply, 429, "rate-limited");
+    const over = limited(reply, [
+      [intentsByIp, req.ip],
+      [intentsByKey, keyId],
+    ]);
+    if (over !== null) return over;
     const dryRun = (req.query as Record<string, unknown>)["dryRun"] === "true";
     const r = await seq.submit(req.body, { dryRun });
     if (r.status === 202 || r.status === 200) {

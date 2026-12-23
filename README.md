@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml)
 
-> 🚧 **Status:** Milestones 1–3 done (Merkle log and checkpoints, deterministic rules engine, witness service). No sequencer API or UI yet. Portfolio project with synthetic data only.
+> 🚧 **Status:** Milestones 1–4 done: Merkle log and checkpoints, deterministic rules engine, witness service, and the sequencer API (staff auth, signed intents, member onboarding, approval inbox, OpenAPI). No web UI yet. Portfolio project with synthetic data only.
 
 ## The problem
 
@@ -43,9 +43,21 @@ pnpm install
 pnpm check        # format + lint + typecheck + tests (what CI runs)
 ```
 
+Run the whole network locally (API and 3 witnesses in one process, embedded databases, no Docker):
+
+```bash
+pnpm setup:local                  # fresh keys, GENESIS and staff logins (gitignored)
+SECURE_COOKIES=false pnpm start   # then open http://127.0.0.1:3000/docs
+pnpm smoke                        # signs entries, waits for 2-of-3 cosignatures, verifies proofs
+```
+
+See the [runbook](docs/runbook.md) for modes, environment variables and incident handling.
+
 ## Documentation
 
 - [Architecture Decision Records](docs/adr/README.md)
+- [Runbook](docs/runbook.md)
+- API contract: [apps/api/openapi.json](apps/api/openapi.json) (OpenAPI 3.1)
 
 ## License
 

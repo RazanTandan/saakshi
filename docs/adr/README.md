@@ -15,3 +15,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0009](0009-rules-engine-decisions.md)                            | Rules engine details the spec left open                       | Accepted |
 | [0010](0010-witness-storage-tests-and-network-config.md)          | Witness storage tests on PGlite; one network config file      | Accepted |
 | [0011](0011-sequencer-and-entry-time.md)                          | Sequencer behaviour and the time an entry is judged at        | Accepted |
+| [0012](0012-api-details-and-local-runtime.md)                     | API details and the local runtime                             | Accepted |

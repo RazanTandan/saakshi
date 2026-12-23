@@ -15,6 +15,7 @@ coverage/
 config/keys/
 config/network.json
 config/demo-keystores/
+.local/
 
 # logs & OS/editor
 *.log

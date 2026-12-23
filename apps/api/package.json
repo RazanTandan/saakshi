@@ -11,9 +11,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage",
-    "openapi": "node scripts/openapi.ts"
+    "openapi": "node scripts/openapi.ts",
+    "start": "node src/main.ts",
+    "setup:local": "node scripts/setup.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@fastify/swagger": "9.10.0",
     "@fastify/swagger-ui": "6.1.5",
     "@noble/curves": "2.5.2",
@@ -30,7 +33,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.4",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11"
   }
