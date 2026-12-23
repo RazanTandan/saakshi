@@ -16,6 +16,7 @@ import { witnessKeys, type NetworkConfig } from "@saakshi/config";
 import { applyEntry, initialState, type State } from "@saakshi/rules";
 import { entryLeafData, type Entry } from "@saakshi/shared";
 import {
+  b64,
   bytesEqual,
   countValidCosignatures,
   leafHash,
@@ -357,6 +358,35 @@ export class Sequencer {
     if (!Number.isSafeInteger(first) || !Number.isSafeInteger(second)) return null;
     if (first < 1 || first > second || second > this.committedSize) return null;
     return this.tree.consistencyProof(first, second);
+  }
+
+  /** Spec 05 GET /intents/:id: status, and once committed the checkpoint and inclusion proof. */
+  async lookupIntent(intentId: string): Promise<Record<string, unknown> | null> {
+    const seq = this.intentSeq.get(intentId);
+    if (seq === undefined) {
+      const row = await this.opts.store.getIntent(intentId);
+      if (row?.status !== "rejected") return null;
+      return {
+        intentId,
+        status: "rejected",
+        rejectCode: row.rejectCode,
+        rejectDetail: row.rejectDetail,
+      };
+    }
+    const cp = this.latestCommitted();
+    if (cp === null || seq >= cp.treeSize) return { intentId, status: "pending", seq };
+    return {
+      intentId,
+      status: "committed",
+      seq,
+      committedCheckpoint: signedCheckpointToJson(cp),
+      inclusionProof: (this.inclusionProof(seq, cp.treeSize) ?? []).map((h) => b64.encode(h)),
+    };
+  }
+
+  /** True when fewer than quorum witnesses are currently answering. */
+  get quorumUnavailable(): boolean {
+    return this.peers.filter((p) => p.status === "OK").length < this.opts.network.quorum;
   }
 
   on(listener: (e: SequencerEvent) => void): () => void {

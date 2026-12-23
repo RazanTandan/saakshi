@@ -1,0 +1,320 @@
+/**
+ * The sequencer's HTTP API (Spec 05). Coop staff (TELLER, MANAGER, BOARD) use a session;
+ * POST /v1/intents is authenticated by the entry signature alone (ADR-0006), so regulator,
+ * auditor and governor staff can submit from their own witness's origin.
+ */
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
+import { base64urlnopad } from "@scure/base";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from "fastify";
+import { z } from "zod";
+import type { NetworkConfig } from "@saakshi/config";
+import { zPublicKey } from "@saakshi/shared";
+import { DUMMY_HASH, verifyPassword } from "../auth/password.ts";
+import type { Sequencer } from "../sequencer.ts";
+import type { StaffRole, StaffRow, StaffStore } from "../staff-store.ts";
+import { toJson } from "./json.ts";
+import { problem } from "./problem.ts";
+import { RateLimiter } from "./rate-limit.ts";
+
+export const SESSION_COOKIE = "saakshi_sid";
+const EIGHT_HOURS = 8 * 3600_000;
+
+export interface ApiOptions {
+  sequencer: Sequencer;
+  staff: StaffStore;
+  network: NetworkConfig;
+  clock?: () => number;
+  /** Secure cookies (HTTPS). Off only for local HTTP development. */
+  secureCookies?: boolean;
+  sessionIdleMs?: number;
+  /** Origins allowed to call POST /v1/intents cross-origin (the witnesses' web apps). */
+  corsOrigins?: string[];
+  logger?: FastifyServerOptions["logger"];
+}
+
+export interface AuthedStaff {
+  staff: StaffRow;
+  sessionId: string;
+  csrfToken: string;
+}
+
+declare module "fastify" {
+  interface FastifyRequest {
+    auth: AuthedStaff | null;
+  }
+}
+
+const zLogin = z.strictObject({
+  username: z.string().min(1).max(64),
+  password: z.string().min(1).max(256),
+});
+
+function tokenHash(token: string): string {
+  return bytesToHex(sha256(new TextEncoder().encode(token)));
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function readCookie(req: FastifyRequest, name: string): string | null {
+  const header = req.headers.cookie;
+  if (header === undefined) return null;
+  for (const part of header.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return v.join("=");
+  }
+  return null;
+}
+
+/** Log redaction for pino: never log secrets or PII (Spec 04 §3). */
+export const LOG_REDACT = {
+  paths: [
+    "req.headers.cookie",
+    "req.headers.authorization",
+    'req.headers["x-csrf-token"]',
+    'res.headers["set-cookie"]',
+  ],
+  censor: "[redacted]",
+};
+
+export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
+  const clock = opts.clock ?? Date.now;
+  const idleMs = opts.sessionIdleMs ?? EIGHT_HOURS;
+  const secure = opts.secureCookies ?? true;
+  const corsOrigins = new Set(opts.corsOrigins ?? []);
+  const seq = opts.sequencer;
+
+  const loginByIp = new RateLimiter(5, 60_000, clock);
+  const loginByUser = new RateLimiter(20, 3600_000, clock);
+  const perSession = new RateLimiter(120, 60_000, clock);
+  const intentsByKey = new RateLimiter(120, 60_000, clock);
+  const intentsByIp = new RateLimiter(300, 60_000, clock);
+
+  const app = Fastify({
+    logger: opts.logger === undefined || opts.logger === false ? false : opts.logger,
+    bodyLimit: 1024 * 1024,
+    trustProxy: true,
+  });
+  app.decorateRequest("auth", null);
+
+  app.addHook("onSend", async (_req, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("x-frame-options", "DENY");
+    reply.header("referrer-policy", "no-referrer");
+    if (!reply.hasHeader("content-security-policy")) {
+      reply.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+    }
+  });
+
+  app.setErrorHandler(async (err: { statusCode?: number; message: string }, req, reply) => {
+    const status = err.statusCode !== undefined && err.statusCode < 500 ? err.statusCode : 500;
+    if (status === 500) req.log.error({ err }, "unhandled error");
+    return problem(
+      reply,
+      status,
+      status === 500 ? "internal" : "validation",
+      status === 500 ? undefined : err.message,
+    );
+  });
+  app.setNotFoundHandler(async (_req, reply) => problem(reply, 404, "not-found"));
+
+  function setSessionCookie(reply: FastifyReply, token: string, maxAgeSec: number): void {
+    const attrs = [
+      `${SESSION_COOKIE}=${token}`,
+      "Path=/",
+      "HttpOnly",
+      "SameSite=Strict",
+      `Max-Age=${String(maxAgeSec)}`,
+    ];
+    if (secure) attrs.push("Secure");
+    reply.header("set-cookie", attrs.join("; "));
+  }
+
+  /** Resolves the session cookie. Extends the idle timeout; never throws. */
+  async function authenticate(req: FastifyRequest): Promise<AuthedStaff | null> {
+    const token = readCookie(req, SESSION_COOKIE);
+    if (token === null || token.length > 100) return null;
+    const id = tokenHash(token);
+    const session = await opts.staff.getSession(id);
+    const now = clock();
+    if (session === null) return null;
+    if (session.expiresAt.getTime() <= now) {
+      await opts.staff.deleteSession(id);
+      return null;
+    }
+    const staff = await opts.staff.getStaff(session.staffId);
+    if (staff?.status !== "ACTIVE") return null;
+    // Extend at most once a minute, so reads do not each write.
+    if (session.expiresAt.getTime() - now < idleMs - 60_000) {
+      await opts.staff.touchSession(id, new Date(now + idleMs));
+    }
+    return { staff, sessionId: id, csrfToken: session.csrfToken };
+  }
+
+  /** preHandler factory: requires a session (and role), the CSRF token on writes, and rate-limits. */
+  function requireStaff(roles?: StaffRole[]) {
+    return async (req: FastifyRequest, reply: FastifyReply) => {
+      const auth = await authenticate(req);
+      if (auth === null) return problem(reply, 401, "unauthenticated");
+      if (!perSession.hit(auth.sessionId)) return problem(reply, 429, "rate-limited");
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        const header = req.headers["x-csrf-token"];
+        if (typeof header !== "string" || !constantTimeEqual(header, auth.csrfToken)) {
+          return problem(reply, 403, "csrf");
+        }
+      }
+      if (roles !== undefined && !roles.includes(auth.staff.role))
+        return problem(reply, 403, "forbidden");
+      req.auth = auth;
+      return undefined;
+    };
+  }
+
+  /** Identity comes from the session; the key from the on-log registry (03_ARCHITECTURE §12). */
+  function staffView(s: StaffRow): Record<string, unknown> {
+    const keyId = seq.state.activeKeyByPerson.get(s.personId) ?? null;
+    const keyStatus = keyId !== null ? "ACTIVE" : s.pendingPublicKey !== null ? "PENDING" : "NONE";
+    return {
+      id: s.id,
+      displayName: s.displayName,
+      role: s.role,
+      orgId: s.orgId,
+      branchId: s.branchId,
+      keyId,
+      keyStatus,
+    };
+  }
+
+  // --- auth -----------------------------------------------------------------
+
+  app.post("/v1/auth/login", async (req, reply) => {
+    const parsed = zLogin.safeParse(req.body);
+    if (!parsed.success) return problem(reply, 400, "validation", z.prettifyError(parsed.error));
+    const { username, password } = parsed.data;
+    if (!loginByIp.hit(req.ip) || !loginByUser.hit(username.toLowerCase())) {
+      return problem(reply, 429, "rate-limited");
+    }
+    const staff = await opts.staff.findByUsername(username);
+    // Always run argon2, so response time does not reveal whether the username exists.
+    const ok = verifyPassword(password, staff?.passwordHash ?? DUMMY_HASH);
+    if (staff === null || !ok || staff.status !== "ACTIVE") {
+      return problem(reply, 401, "unauthenticated", "Wrong username or password");
+    }
+    const token = base64urlnopad.encode(randomBytes(32));
+    const csrfToken = base64urlnopad.encode(randomBytes(32));
+    const now = clock();
+    await opts.staff.deleteExpiredSessions(new Date(now));
+    await opts.staff.createSession({
+      id: tokenHash(token),
+      staffId: staff.id,
+      csrfToken,
+      expiresAt: new Date(now + idleMs),
+      ip: req.ip,
+      userAgent: req.headers["user-agent"]?.slice(0, 200) ?? null,
+    });
+    setSessionCookie(reply, token, Math.floor(idleMs / 1000));
+    return { staff: staffView(staff), csrfToken };
+  });
+
+  app.post("/v1/auth/logout", { preHandler: requireStaff() }, async (req, reply) => {
+    if (req.auth !== null) await opts.staff.deleteSession(req.auth.sessionId);
+    setSessionCookie(reply, "", 0);
+    return reply.code(204).send();
+  });
+
+  app.get("/v1/auth/me", { preHandler: requireStaff() }, async (req) =>
+    req.auth === null ? null : staffView(req.auth.staff),
+  );
+
+  // --- config ---------------------------------------------------------------
+
+  app.get("/v1/config", async () => ({
+    logId: opts.network.logId,
+    quorum: opts.network.quorum,
+    witnesses: opts.network.witnesses,
+    sequencerPublicKey: opts.network.sequencerPublicKey,
+    policy: toJson(seq.state.policy),
+    demoMode: false,
+  }));
+
+  // --- staff keys -----------------------------------------------------------
+
+  app.post("/v1/staff/me/key", { preHandler: requireStaff() }, async (req, reply) => {
+    const auth = req.auth;
+    if (auth === null) return problem(reply, 401, "unauthenticated");
+    const parsed = z.strictObject({ publicKey: zPublicKey }).safeParse(req.body);
+    if (!parsed.success) return problem(reply, 400, "validation", z.prettifyError(parsed.error));
+    if (seq.state.activeKeyByPerson.has(auth.staff.personId)) {
+      return problem(reply, 409, "conflict", "You already have an active key; ask for a rotation");
+    }
+    await opts.staff.setPendingKey(auth.staff.id, parsed.data.publicKey);
+    return reply.code(202).send({ keyStatus: "PENDING" });
+  });
+
+  // --- ledger writes (signature-authenticated) ------------------------------
+
+  function cors(req: FastifyRequest, reply: FastifyReply): void {
+    const origin = req.headers.origin;
+    if (origin !== undefined && corsOrigins.has(origin)) {
+      reply.header("access-control-allow-origin", origin);
+      reply.header("vary", "origin");
+    }
+  }
+
+  app.options("/v1/intents", async (req, reply) => {
+    cors(req, reply);
+    reply.header("access-control-allow-methods", "POST");
+    reply.header("access-control-allow-headers", "content-type");
+    reply.header("access-control-max-age", "600");
+    return reply.code(204).send();
+  });
+
+  app.post("/v1/intents", async (req, reply) => {
+    cors(req, reply);
+    const signed = (req.body as { signed?: { keyId?: unknown } } | null)?.signed;
+    const keyId = typeof signed?.keyId === "string" ? signed.keyId : "?";
+    if (!intentsByIp.hit(req.ip) || !intentsByKey.hit(keyId))
+      return problem(reply, 429, "rate-limited");
+    const dryRun = (req.query as Record<string, unknown>)["dryRun"] === "true";
+    const r = await seq.submit(req.body, { dryRun });
+    if (r.status === 202 || r.status === 200) {
+      const body =
+        r.status === 202 && seq.quorumUnavailable
+          ? { ...r.body, warning: "witness-quorum-unavailable" }
+          : r.body;
+      return reply.code(r.status).send(body);
+    }
+    const code = typeof r.body["code"] === "string" ? r.body["code"] : "validation";
+    const detail = typeof r.body["detail"] === "string" ? r.body["detail"] : undefined;
+    const extra = typeof r.body["intentId"] === "string" ? { intentId: r.body["intentId"] } : {};
+    return problem(reply, r.status, code, detail, extra);
+  });
+
+  /** Public: entries carry no PII and the witnesses publish them anyway. */
+  app.get("/v1/intents/:intentId", async (req, reply) => {
+    cors(req, reply);
+    const { intentId } = req.params as { intentId: string };
+    const found = await seq.lookupIntent(intentId);
+    return found ?? problem(reply, 404, "not-found");
+  });
+
+  // --- health ---------------------------------------------------------------
+
+  app.get("/v1/health/live", async () => ({ ok: true }));
+  app.get("/v1/health/ready", async (_req, reply) => {
+    const h = await seq.health();
+    return reply.code(h["db"] === true ? 200 : 503).send(h);
+  });
+
+  return app;
+}
