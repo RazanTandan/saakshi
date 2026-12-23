@@ -22,6 +22,10 @@ export default tseslint.config(
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
       eqeqeq: ["error", "always"],
+      // Conflicts with no-non-null-assertion (also in the strict preset): it demands `x!`,
+      // which that rule forbids. We keep no-non-null-assertion; library code uses a checked
+      // `at()` helper, and tests may use `as T` casts.
+      "@typescript-eslint/non-nullable-type-assertion-style": "off",
       "no-console": ["warn", { allow: ["warn", "error"] }],
     },
   },
@@ -55,6 +59,20 @@ export default tseslint.config(
         {
           selector: "Literal[raw=/^[0-9]*\\.[0-9]+([eE][-+]?[0-9]+)?$/]",
           message: "no float literals in rules (use bigint paisa)",
+        },
+      ],
+    },
+  },
+  {
+    // BROWSER-SAFETY GUARD: tlog and rules run in the member portal (browser) too.
+    files: ["packages/tlog/src/**/*.ts", "packages/rules/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["node:*"], message: "library code must run in browsers; no Node built-ins" },
+          ],
         },
       ],
     },
