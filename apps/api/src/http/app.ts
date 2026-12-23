@@ -28,6 +28,7 @@ import { openApiDocument } from "./openapi.ts";
 import { problem } from "./problem.ts";
 import { zLogin, zStaffKey } from "./schemas.ts";
 import { RateLimiter } from "./rate-limit.ts";
+import { registerWebApp, type WebApp } from "./web.ts";
 
 export const SESSION_COOKIE = "saakshi_sid";
 const EIGHT_HOURS = 8 * 3600_000;
@@ -46,6 +47,8 @@ export interface ApiOptions {
   heartbeatMs?: number;
   /** Intents per signing key per minute (default 120); the per-IP limit is at least this. */
   intentLimitPerKey?: number;
+  /** Directory of the built web app (apps/web/dist) to serve at `/`; omitted, no app is served. */
+  webRoot?: string;
   /** Member onboarding (PII). Both or neither. */
   members?: MembersStore;
   pii?: PiiKeys;
@@ -156,7 +159,11 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
       status === 500 ? undefined : err.message,
     );
   });
-  app.setNotFoundHandler(async (_req, reply) => problem(reply, 404, "not-found"));
+  let web: WebApp | null = null;
+  app.setNotFoundHandler(async (req, reply) => {
+    if (web?.fallback(req, reply) === true) return reply;
+    return problem(reply, 404, "not-found");
+  });
 
   function setSessionCookie(reply: FastifyReply, token: string, maxAgeSec: number): void {
     const attrs = [
@@ -265,8 +272,10 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     return reply.code(204).send();
   });
 
+  // Same shape as the login reply, so a reloaded page gets its CSRF token back. Same-origin
+  // only (no CORS here), so another site cannot read it.
   app.get("/v1/auth/me", { preHandler: requireStaff() }, async (req) =>
-    req.auth === null ? null : staffView(req.auth.staff),
+    req.auth === null ? null : { staff: staffView(req.auth.staff), csrfToken: req.auth.csrfToken },
   );
 
   // --- config ---------------------------------------------------------------
@@ -370,6 +379,7 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   // Static mode: serve our document as-is; nothing is generated from route schemas.
   await app.register(swagger, { mode: "static", specification: { document: doc as never } });
   await app.register(swaggerUi, { routePrefix: "/docs", staticCSP: true });
+  if (opts.webRoot !== undefined) web = await registerWebApp(app, opts.webRoot);
 
   // --- health ---------------------------------------------------------------
 

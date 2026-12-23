@@ -111,8 +111,8 @@
         "tags": [
           "auth"
         ],
-        "summary": "The signed-in staff member and their on-log key status",
-        "description": "The signed-in staff member and their on-log key status.",
+        "summary": "The signed-in staff member, their on-log key status and the session's CSRF token",
+        "description": "The signed-in staff member, their on-log key status and the session's CSRF token.",
         "security": [
           {
             "session": []

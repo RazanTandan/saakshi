@@ -4,7 +4,8 @@
  * the three run modes (ADR-0007).
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { base64urlnopad } from "@scure/base";
 import type { FastifyInstance, FastifyServerOptions } from "fastify";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
@@ -180,6 +181,18 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 
 /**
+ * The built web app: WEB_ROOT, else apps/web/dist when it has been built. WEB_ROOT=off serves
+ * no app (API only).
+ */
+function webRootOption(env: Env): { webRoot?: string } {
+  const configured = env["WEB_ROOT"];
+  if (configured === "off") return {};
+  if (configured !== undefined) return { webRoot: resolve(configured) };
+  const built = fileURLToPath(new URL("../../web/dist", import.meta.url));
+  return existsSync(join(built, "index.html")) ? { webRoot: built } : {};
+}
+
+/**
  * Starts one process in the given mode. Does not listen; the caller does. If startup fails,
  * every database opened so far is closed before the error is rethrown.
  */
@@ -263,6 +276,7 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
     secureCookies: env["SECURE_COOKIES"] !== "false",
     corsOrigins: mode === "sequencer" ? network.witnesses.map((w) => new URL(w.url).origin) : [],
     logger: loggerOptions(env),
+    ...webRootOption(env),
     ...(env["INTENT_LIMIT_PER_KEY"] === undefined
       ? {}
       : { intentLimitPerKey: Number(env["INTENT_LIMIT_PER_KEY"]) }),

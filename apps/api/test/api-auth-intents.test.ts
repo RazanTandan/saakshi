@@ -83,7 +83,10 @@ describe("auth (step 4.4)", () => {
       keyStatus: "ACTIVE",
     });
     const me = await app.inject({ url: "/v1/auth/me", headers: { cookie } });
-    expect(me.json()).toMatchObject({ id: "s-teller", keyStatus: "ACTIVE" });
+    expect(me.json()).toMatchObject({
+      staff: { id: "s-teller", keyStatus: "ACTIVE" },
+      csrfToken: csrf,
+    });
     expect((await app.inject({ url: "/v1/auth/me" })).statusCode).toBe(401);
     expect(
       (await app.inject({ url: "/v1/auth/me", headers: { cookie: "saakshi_sid=forged" } }))
@@ -188,7 +191,7 @@ describe("auth (step 4.4)", () => {
     expect((await post(cookie, csrf, "short")).statusCode).toBe(400);
     expect((await post(cookie, csrf, "A".repeat(43))).statusCode).toBe(202);
     expect((await app.inject({ url: "/v1/auth/me", headers: { cookie } })).json()).toMatchObject({
-      keyStatus: "PENDING",
+      staff: { keyStatus: "PENDING" },
     });
     const teller = await login(app, "s-teller");
     expect((await post(teller.cookie, teller.csrf, "A".repeat(43))).json()).toMatchObject({

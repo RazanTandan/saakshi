@@ -47,7 +47,7 @@ const OPS: Op[] = [
     method: "get",
     path: "/v1/auth/me",
     tag: "auth",
-    summary: "The signed-in staff member and their on-log key status",
+    summary: "The signed-in staff member, their on-log key status and the session's CSRF token",
     auth: "session",
     responses: { 200: "Staff member" },
   },
