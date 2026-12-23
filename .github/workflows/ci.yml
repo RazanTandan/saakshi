@@ -41,6 +41,8 @@ jobs:
 
       - name: Test
         run: pnpm test
+        env:
+          ADVERSARIAL_RUNS: "1000"
 
-      - name: Coverage gate (tlog, shared >= 95%)
+      - name: Coverage gate (tlog, shared, rules >= 95%)
         run: pnpm test:coverage

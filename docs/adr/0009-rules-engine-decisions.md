@@ -1,0 +1,40 @@
+# ADR-0009: Rules engine details the spec left open
+
+- **Status:** Accepted (2026-12-23)
+- **Context:** Building `packages/rules` (Milestone 2) needed answers to questions the ledger-rules spec did not settle. Every witness replays this engine, so each answer has to be fixed and written down, not left to whoever reads the code.
+- **Decision:**
+  - **Check-then-commit.** Each handler runs all of its checks, then returns a closure that applies the effects and cannot fail. A rejected entry therefore never changes state, and a test asserts this on every rejection.
+  - **Field formats:**
+    - `intentId` and `loanId` are ULIDs.
+    - `keyId` matches `[a-z0-9_-]{3,64}`; `personId` and `branchId` match `[a-z0-9_-]{1,64}`.
+    - `accountRef` is 43 characters of base64url (a SHA-256).
+    - Document hashes are 64 lowercase hex characters; reason and purpose codes are `[A-Z][A-Z0-9_]{1,31}`.
+    - Money is a decimal string of at most 18 digits with no leading zeros.
+    - Public keys and signatures must be canonical base64url.
+  - **Check order:**
+    - An entry whose envelope is malformed is `bad-body`.
+    - The kind-level role check is envelope check 7. The action-level "may propose this action" check runs after the body is parsed, and also returns `forbidden-role`.
+  - **Genesis:**
+    - Only GENESIS is allowed at seq 0, and GENESIS is allowed nowhere else; anything else is `bad-seq`.
+    - Genesis keys must have unique key ids and unique persons, and must pass the role/org rules.
+  - **Holds are derived, not stored.** An account's holds are the open, unexpired withdrawal proposals against it, so an expired proposal releases its hold without needing an entry.
+  - **New rejection code `account-has-holds`:** returned when re-keying an account that has active holds.
+  - **Branches:**
+    - TELLER and MANAGER keys must have a branch; keys outside the cooperative never have one.
+    - Cash moves through the signer's branch vault. An executed withdrawal is paid out at the executor's branch, and a reversal uses the original entry's branch.
+    - Vault totals may go negative: they are the cash the books _expect_, and a cash count reports the difference without adjusting it.
+  - **Proposals:**
+    - A proposal keeps the approval requirements that applied when it was proposed; later policy changes don't affect it.
+    - Only proposals with a time-lock can be vetoed. A veto from a role the proposal doesn't list is `forbidden-role`.
+    - An expired proposal can still be cancelled.
+    - A proposal is expired when `now > expiresAt`. EXECUTE needs `now ≥ eta`; VETO needs `now < eta`.
+    - Only one live reversal may exist per target entry.
+  - **Re-keyed accounts:** entries on a CLOSED (re-keyed) account cannot be reversed (`account-not-open`). Their balance has already moved to the new account, so a reversal would need a new, explicit entry.
+  - **Policy checks:**
+    - At least 2 withdrawal tiers, with maxima strictly ascending.
+    - Tier 0 requires no approvals; every higher tier requires some. Only the last tier is unbounded.
+    - Governance requires GOVERNORs from distinct orgs.
+- **Consequences:**
+  - (+) Witnesses and the sequencer can't diverge on these points, and each one has a test.
+  - (−) Reversing an entry on a re-keyed account needs a manual correction entry, which is not built yet.
+  - The adversarial property test (10,000 runs locally, 1,000 in CI) generates random mixes of valid entries and attacks, and checks all 8 spec invariants after every step. Invariant 2 compares balances with a separate, much simpler model.
