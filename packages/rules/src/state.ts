@@ -130,6 +130,12 @@ export function initialState(logId: string): State {
   };
 }
 
+/** Unwraps a value that earlier checks guarantee to exist. Throws only on an engine bug. */
+export function must<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) throw new Error(`internal: missing ${what}`);
+  return value;
+}
+
 export function addTo(map: Map<string, bigint>, key: string, delta: bigint): void {
   map.set(key, (map.get(key) ?? 0n) + delta);
 }

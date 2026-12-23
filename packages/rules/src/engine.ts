@@ -28,7 +28,7 @@ import {
   handlePropose,
   handleVeto,
 } from "./proposals.ts";
-import { addTo, available, type KeyRecord, type State } from "./state.ts";
+import { addTo, available, must, type KeyRecord, type State } from "./state.ts";
 
 export interface ApplyContext {
   /** Timestamp of the checkpoint that first includes the entry (Spec 03 §3). */
@@ -74,9 +74,9 @@ export function applyEntry(state: State, entry: unknown, ctx: ApplyContext): App
 }
 
 function checkTime(state: State, signedAt: string, nowMs: number): boolean {
-  const policy = state.policy;
+  const policy = must(state.policy, "policy");
   const at = parseInstant(signedAt);
-  if (policy === null || at === null) return false;
+  if (at === null) return false;
   return nowMs - policy.maxSignLagSec * 1000 <= at && at <= nowMs + policy.maxClockSkewSec * 1000;
 }
 
@@ -201,8 +201,7 @@ function checkGenesis(
 
 /** TELLER and MANAGER keys always carry a branch (enforced by isValidRoleOrg). */
 function branchOf(signer: Signer): string {
-  if (signer.branchId === undefined) throw new Error("internal: cash-handling key without branch");
-  return signer.branchId;
+  return must(signer.branchId, "branch of cash-handling key");
 }
 
 function deposit(ctx: HandlerContext, b: DepositBody): Outcome {
@@ -226,7 +225,7 @@ function withdrawal(ctx: HandlerContext, b: WithdrawalBody): Outcome {
   const { state, seq, signer, nowMs } = ctx;
   const account = state.accounts.get(b.accountRef);
   if (account?.status !== "OPEN") return reject("account-not-open");
-  const tier0 = state.policy?.withdrawalTiers[0]?.maxPaisa ?? 0n;
+  const tier0 = must(must(state.policy, "policy").withdrawalTiers[0], "tier 0").maxPaisa ?? 0n;
   if (b.amountPaisa > tier0) return reject("over-tier");
   if (available(state, b.accountRef, nowMs) < b.amountPaisa) return reject("insufficient-funds");
   const branchId = branchOf(signer);

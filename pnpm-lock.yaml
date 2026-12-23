@@ -238,10 +238,6 @@ importers:
       '@scure/base':
         specifier: 2.5.1
         version: 2.5.1
-    devDependencies:
-      '@saakshi/tlog':
-        specifier: workspace:*
-        version: link:../tlog
 
   packages/shared:
     dependencies:

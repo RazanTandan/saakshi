@@ -15,6 +15,7 @@ import {
   type KeyRecord,
   type Proposal,
   type ProposalStatus,
+  must,
   type State,
 } from "./state.ts";
 
@@ -35,8 +36,7 @@ function terms(
 }
 
 function policyOf(state: State): Policy {
-  if (state.policy === null) throw new Error("internal: no policy before genesis");
-  return state.policy;
+  return must(state.policy, "policy");
 }
 
 // ---------------------------------------------------------------------------
@@ -166,17 +166,17 @@ function termsFor(state: State, action: Action): Terms {
   const policy = policyOf(state);
   switch (action.type) {
     case "WITHDRAWAL": {
-      const tier =
-        policy.withdrawalTiers.find(
-          (t) => t.maxPaisa === null || action.amountPaisa <= t.maxPaisa,
-        ) ?? policy.withdrawalTiers[policy.withdrawalTiers.length - 1];
-      if (tier === undefined) throw new Error("internal: policy without tiers");
+      // The last tier is unbounded (policy schema), so a tier always matches.
+      const tier = must(
+        policy.withdrawalTiers.find((t) => t.maxPaisa === null || action.amountPaisa <= t.maxPaisa),
+        "withdrawal tier",
+      );
       return terms(tier.require, tier.timelockSec ?? 0, tier.vetoBy ?? []);
     }
     case "LOAN_DISBURSE": {
       const flags: Flag[] = [];
       if (action.relatedParty) flags.push("RELATED_PARTY");
-      const largeAbove = policy.withdrawalTiers[1]?.maxPaisa ?? null;
+      const largeAbove = must(policy.withdrawalTiers[1], "tier 1").maxPaisa;
       if (largeAbove !== null && action.amountPaisa > largeAbove) flags.push("LARGE");
       const outstanding = state.outstandingByBorrower.get(action.borrowerAccountRef) ?? 0n;
       if (outstanding + action.amountPaisa > policy.exposureLimitPaisa)
@@ -348,9 +348,8 @@ function executeEffects(ctx: HandlerContext, action: Action): void {
   const { state, seq, signer } = ctx;
   switch (action.type) {
     case "WITHDRAWAL": {
-      const account = state.accounts.get(action.accountRef);
-      const branchId = signer.branchId;
-      if (account === undefined || branchId === undefined) throw new Error("internal: rechecked");
+      const account = must(state.accounts.get(action.accountRef), "account");
+      const branchId = must(signer.branchId, "executor branch");
       account.balance -= action.amountPaisa;
       addTo(state.vault, branchId, -action.amountPaisa);
       state.effects.set(seq, {
@@ -362,8 +361,7 @@ function executeEffects(ctx: HandlerContext, action: Action): void {
       return;
     }
     case "LOAN_DISBURSE": {
-      const borrower = state.accounts.get(action.borrowerAccountRef);
-      if (borrower === undefined) throw new Error("internal: rechecked");
+      const borrower = must(state.accounts.get(action.borrowerAccountRef), "borrower");
       state.loans.set(action.loanId, {
         borrower: action.borrowerAccountRef,
         principal: action.amountPaisa,
@@ -375,9 +373,7 @@ function executeEffects(ctx: HandlerContext, action: Action): void {
       return;
     }
     case "REVERSAL": {
-      const effect = state.effects.get(action.targetSeq);
-      if (effect === undefined) throw new Error("internal: rechecked");
-      applyInverse(state, effect);
+      applyInverse(state, must(state.effects.get(action.targetSeq), "reversal target"));
       state.reversed.add(action.targetSeq);
       return;
     }
@@ -385,8 +381,7 @@ function executeEffects(ctx: HandlerContext, action: Action): void {
       state.accounts.set(action.accountRef, { status: "OPEN", balance: 0n, openedSeq: seq });
       return;
     case "ACCOUNT_REKEY": {
-      const old = state.accounts.get(action.oldAccountRef);
-      if (old === undefined) throw new Error("internal: rechecked");
+      const old = must(state.accounts.get(action.oldAccountRef), "old account");
       state.accounts.set(action.newAccountRef, {
         status: "OPEN",
         balance: old.balance,
@@ -427,8 +422,7 @@ function executeEffects(ctx: HandlerContext, action: Action): void {
       return;
     }
     case "GOV_REVOKE_KEY": {
-      const key = state.registry.get(action.keyId);
-      if (key === undefined) throw new Error("internal: rechecked");
+      const key = must(state.registry.get(action.keyId), "key");
       key.status = "REVOKED";
       state.activeKeyByPerson.delete(key.personId);
       return;
