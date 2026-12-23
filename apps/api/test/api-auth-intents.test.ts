@@ -1,3 +1,5 @@
+import { ed25519 } from "@noble/curves/ed25519.js";
+import { base64urlnopad } from "@scure/base";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { entryLeafData } from "@saakshi/shared";
@@ -5,6 +7,7 @@ import { b64, leafHash, signedCheckpointFromJson, verifyInclusion } from "@saaks
 import { hashPassword, verifyPassword } from "../src/auth/password.ts";
 import { buildApi } from "../src/http/app.ts";
 import { DrizzleStaffStore } from "../src/staff-store.ts";
+import { P } from "@saakshi/witness/test-kit";
 import { acct, clock, HASH, network, npr, openNet, resetClock, type Net } from "./kit.ts";
 
 beforeEach(resetClock);
@@ -81,6 +84,7 @@ describe("auth (step 4.4)", () => {
       role: "TELLER",
       keyId: "k_teller1",
       keyStatus: "ACTIVE",
+      publicKey: base64urlnopad.encode(ed25519.getPublicKey(P.teller1.sk)),
     });
     const me = await app.inject({ url: "/v1/auth/me", headers: { cookie } });
     expect(me.json()).toMatchObject({

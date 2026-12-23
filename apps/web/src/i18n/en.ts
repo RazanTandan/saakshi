@@ -7,6 +7,7 @@ export const en = {
     appName: "Saakshi",
     tagline: "Witnessed cooperative ledger",
     loading: "Loading…",
+    again: "Start another",
     retry: "Try again",
     cancel: "Cancel",
     back: "Back",
@@ -117,6 +118,7 @@ export const en = {
     address: "Address",
     dob: "Date of birth (AD)",
     kyc: "ID document scan (JPEG, PNG or PDF, at most 2 MB)",
+    kycMissing: "Choose the scan of the ID document.",
     kycTooLarge: "The file is larger than 2 MB.",
     kycType: "Only JPEG, PNG or PDF files are accepted.",
     submit: "Register member",
@@ -139,6 +141,7 @@ export const en = {
     recent: "Recent entries",
     noEntries: "No entries yet.",
     status: {
+      PENDING: "Waiting for approval",
       OPEN: "Open",
       CLOSED: "Closed",
     },
@@ -172,6 +175,11 @@ export const en = {
     receipt: "Withdrawal receipt",
   },
   proposals: {
+    status: "Status",
+    reason: {
+      MEMBER_REQUEST: "The member asked to cancel",
+      ENTERED_IN_ERROR: "Entered by mistake",
+    },
     inbox: "Approval inbox",
     all: "All proposals",
     empty: "No proposals here.",

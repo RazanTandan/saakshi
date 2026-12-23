@@ -50,6 +50,7 @@ Separated stack with Docker: `pnpm setup:local --mode compose --force`, copy `.e
 | `BATCH_INTERVAL_MS`                               | `2000`                                      | How often waiting entries are sealed and sent to the witnesses              |
 | `GOSSIP_INTERVAL_MS`                              | `10000`                                     | How often witnesses compare checkpoints with each other                     |
 | `INTENT_LIMIT_PER_KEY`                            | `120`                                       | Intents per signing key per minute. Raise only for load tests               |
+| `LOGIN_LIMIT_PER_IP`                              | `5`                                         | Login attempts per IP per minute. Raise only for tests on one machine       |
 | `SECURE_COOKIES`                                  | `true`                                      | Set `false` only for plain-HTTP local runs                                  |
 | `LOG_LEVEL`                                       | `info`                                      | pino level, or `silent`. Cookies, auth and CSRF headers are always redacted |
 

@@ -10,6 +10,7 @@ export const ne: Messages = {
     appName: "साक्षी",
     tagline: "साक्षीद्वारा प्रमाणित सहकारी खाता",
     loading: "लोड हुँदैछ…",
+    again: "अर्को सुरु गर्नुहोस्",
     retry: "फेरि प्रयास गर्नुहोस्",
     cancel: "रद्द गर्नुहोस्",
     back: "पछाडि",
@@ -116,6 +117,7 @@ export const ne: Messages = {
     address: "ठेगाना",
     dob: "जन्म मिति (ई.सं.)",
     kyc: "परिचयपत्रको स्क्यान (JPEG, PNG वा PDF, बढीमा २ MB)",
+    kycMissing: "परिचयपत्रको स्क्यान फाइल छान्नुहोस्।",
     kycTooLarge: "फाइल २ MB भन्दा ठूलो छ।",
     kycType: "JPEG, PNG वा PDF फाइल मात्र स्वीकार हुन्छ।",
     submit: "सदस्य दर्ता गर्नुहोस्",
@@ -138,6 +140,7 @@ export const ne: Messages = {
     recent: "हालका प्रविष्टिहरू",
     noEntries: "अहिलेसम्म कुनै प्रविष्टि छैन।",
     status: {
+      PENDING: "स्वीकृति कुर्दै",
       OPEN: "खुला",
       CLOSED: "बन्द",
     },
@@ -170,6 +173,11 @@ export const ne: Messages = {
     receipt: "निकासी रसिद",
   },
   proposals: {
+    status: "अवस्था",
+    reason: {
+      MEMBER_REQUEST: "सदस्यले रद्द गर्न अनुरोध गर्नुभयो",
+      ENTERED_IN_ERROR: "गल्तीले प्रविष्ट भयो",
+    },
     inbox: "स्वीकृति सूची",
     all: "सबै प्रस्तावहरू",
     empty: "यहाँ कुनै प्रस्ताव छैन।",

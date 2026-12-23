@@ -5,7 +5,9 @@
   "description": "Saakshi sequencer and staff API",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts",
+    "./local-network": "./src/local-network.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

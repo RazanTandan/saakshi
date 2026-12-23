@@ -277,6 +277,9 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
     corsOrigins: mode === "sequencer" ? network.witnesses.map((w) => new URL(w.url).origin) : [],
     logger: loggerOptions(env),
     ...webRootOption(env),
+    ...(env["LOGIN_LIMIT_PER_IP"] === undefined
+      ? {}
+      : { loginLimitPerIp: Number(env["LOGIN_LIMIT_PER_IP"]) }),
     ...(env["INTENT_LIMIT_PER_KEY"] === undefined
       ? {}
       : { intentLimitPerKey: Number(env["INTENT_LIMIT_PER_KEY"]) }),

@@ -45,6 +45,8 @@ export interface ApiOptions {
   corsOrigins?: string[];
   logger?: FastifyServerOptions["logger"];
   heartbeatMs?: number;
+  /** Login attempts per IP per minute (default 5). Raise only for tests on one machine. */
+  loginLimitPerIp?: number;
   /** Intents per signing key per minute (default 120); the per-IP limit is at least this. */
   intentLimitPerKey?: number;
   /** Directory of the built web app (apps/web/dist) to serve at `/`; omitted, no app is served. */
@@ -109,7 +111,7 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   const corsOrigins = new Set(opts.corsOrigins ?? []);
   const seq = opts.sequencer;
 
-  const loginByIp = new RateLimiter(5, 60_000, clock);
+  const loginByIp = new RateLimiter(opts.loginLimitPerIp ?? 5, 60_000, clock);
   const loginByUser = new RateLimiter(20, 3600_000, clock);
   const perSession = new RateLimiter(120, 60_000, clock);
   const intentsByKey = new RateLimiter(opts.intentLimitPerKey ?? 120, 60_000, clock);
@@ -222,14 +224,18 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   function staffView(s: StaffRow): Record<string, unknown> {
     const keyId = seq.state.activeKeyByPerson.get(s.personId) ?? null;
     const keyStatus = keyId !== null ? "ACTIVE" : s.pendingPublicKey !== null ? "PENDING" : "NONE";
+    const onLog = keyId === null ? undefined : seq.state.registry.get(keyId);
     return {
       id: s.id,
+      personId: s.personId,
       displayName: s.displayName,
       role: s.role,
       orgId: s.orgId,
       branchId: s.branchId,
       keyId,
       keyStatus,
+      // The browser checks its stored key against this before signing anything.
+      publicKey: onLog !== undefined ? base64urlnopad.encode(onLog.publicKey) : s.pendingPublicKey,
     };
   }
 

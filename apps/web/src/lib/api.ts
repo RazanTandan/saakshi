@@ -40,12 +40,17 @@ export class Api {
   private csrf: string | null = null;
   private readonly fetchImpl: typeof fetch;
   private readonly base: string;
-  private readonly onUnauthenticated: () => void;
+  private onUnauthenticated: () => void;
 
   constructor(opts: ApiOptions = {}) {
     this.fetchImpl = opts.fetch ?? ((...args) => fetch(...args));
     this.base = opts.base ?? "";
     this.onUnauthenticated = opts.onUnauthenticated ?? (() => undefined);
+  }
+
+  /** Who to tell about a 401 (the session installs this once it is mounted). */
+  setUnauthenticatedHandler(handler: () => void): void {
+    this.onUnauthenticated = handler;
   }
 
   setCsrf(token: string | null): void {
