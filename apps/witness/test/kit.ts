@@ -64,6 +64,7 @@ export const P = {
   govFed: person("gov_fed", "GOVERNOR", "FEDERATION"),
   teller1: person("teller1", "TELLER", "COOP", "ktm"),
   manager1: person("manager1", "MANAGER", "COOP", "ktm"),
+  manager2: person("manager2", "MANAGER", "COOP", "ktm"),
   board1: person("board1", "BOARD", "COOP"),
   board2: person("board2", "BOARD", "COOP"),
   auditor1: person("auditor1", "AUDITOR", "AUDITOR"),

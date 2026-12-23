@@ -13,3 +13,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0007](0007-zero-cost-hosting.md)                                 | $0 hosting: co-hosted demo vs separated local                 | Accepted |
 | [0008](0008-toolchain-pins.md)                                    | Toolchain pins (TypeScript 6.0, pnpm 12)                      | Accepted |
 | [0009](0009-rules-engine-decisions.md)                            | Rules engine details the spec left open                       | Accepted |
+| [0010](0010-witness-storage-tests-and-network-config.md)          | Witness storage tests on PGlite; one network config file      | Accepted |

@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml)
 
-> 🚧 **Status:** Milestone 1 done (Merkle log, signed checkpoints, canonical JSON). Not usable yet. Portfolio project with synthetic data only.
+> 🚧 **Status:** Milestones 1–3 done (Merkle log and checkpoints, deterministic rules engine, witness service). No sequencer API or UI yet. Portfolio project with synthetic data only.
 
 ## The problem
 
