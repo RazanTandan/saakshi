@@ -427,3 +427,20 @@ td {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+button.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+.alert {
+  padding: 0.25rem 0.5rem;
+  border-left: 4px solid var(--line);
+  margin-bottom: 0.25rem;
+}
+.alert-warning {
+  border-color: #c98a00;
+}
+.alert-critical {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}

@@ -194,4 +194,8 @@ export const keyStore = {
   async remove(personId: string): Promise<void> {
     await withStore("readwrite", (s) => s.delete(personId));
   },
+  /** Every key stored in this browser (the oversight app has no login to name the person). */
+  async all(): Promise<StoredKey[]> {
+    return withStore<StoredKey[]>("readonly", (s) => s.getAll());
+  },
 };
