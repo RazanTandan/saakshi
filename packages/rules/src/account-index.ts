@@ -4,7 +4,7 @@
  * applied, so proposal-related entries resolve to their proposal's accounts.
  */
 import type { Action } from "@saakshi/shared";
-import type { State } from "@saakshi/rules";
+import type { State } from "./state.ts";
 
 function actionAccounts(state: State, action: Action): string[] {
   switch (action.type) {

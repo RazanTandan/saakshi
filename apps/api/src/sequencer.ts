@@ -13,8 +13,14 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
 import { witnessKeys, type NetworkConfig } from "@saakshi/config";
-import { applyEntry, initialState, type ApplyResult, type State } from "@saakshi/rules";
-import { accountsTouched, proposalAccounts } from "@saakshi/witness";
+import {
+  accountsTouched,
+  applyEntry,
+  initialState,
+  proposalAccounts,
+  type ApplyResult,
+  type State,
+} from "@saakshi/rules";
 import { entryLeafData, type Entry } from "@saakshi/shared";
 import {
   b64,

@@ -9,7 +9,15 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
 import { ed25519 } from "@noble/curves/ed25519.js";
-import { applyEntry, initialState, isLive, stateHash, type State } from "@saakshi/rules";
+import {
+  accountsTouched,
+  applyEntry,
+  initialState,
+  isLive,
+  proposalAccounts,
+  stateHash,
+  type State,
+} from "@saakshi/rules";
 import {
   CanonicalizationError,
   jcs,
@@ -35,7 +43,6 @@ import {
   type Hash,
   type SignedCheckpoint,
 } from "@saakshi/tlog";
-import { accountsTouched, proposalAccounts } from "./accounts.ts";
 import type { CheckpointRow, EntryRow, Severity, Store } from "./store.ts";
 
 export const MAX_BATCH = 500;

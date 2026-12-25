@@ -14,7 +14,15 @@ import {
   type Role,
   type SignedJson,
 } from "@saakshi/shared";
-import { applyEntry, initialState, stateHash, type ApplyResult, type State } from "../src/index.ts";
+import {
+  accountsTouched,
+  applyEntry,
+  initialState,
+  proposalAccounts,
+  stateHash,
+  type ApplyResult,
+  type State,
+} from "../src/index.ts";
 
 export const LOG_ID = "saakshi-test";
 export const T0_MS = Date.parse("2026-12-23T10:00:00.000Z");
@@ -212,4 +220,30 @@ export class Ledger {
   balance(ref: string): bigint {
     return this.state.accounts.get(ref)?.balance ?? -1n;
   }
+}
+
+/** The witness account index: seqs touching each account, judged as the witness does. */
+export function accountIndex(log: Ledger["log"]): Map<string, number[]> {
+  const index = new Map<string, number[]>();
+  const state = initialState(LOG_ID);
+  for (const { entry, now } of log) {
+    const before = structuredClone(state);
+    expect(applyEntry(state, entry, { now }).ok).toBe(true);
+    const refs = new Set(accountsTouched(entry, before));
+    if (entry.signed.kind === "PROPOSE")
+      for (const r of proposalAccounts(state, entry.seq, before)) refs.add(r);
+    for (const r of refs) index.set(r, [...(index.get(r) ?? []), entry.seq]);
+  }
+  return index;
+}
+
+/** What a witness serves for an account: its entries plus every PROPOSE they reference. */
+export function served(log: Ledger["log"], seqs: number[]): Entry[] {
+  const bySeq = new Map(log.map((x) => [x.entry.seq, x.entry]));
+  const out = new Set(seqs);
+  for (const seq of seqs) {
+    const p = (bySeq.get(seq)?.signed.body as { proposalSeq?: unknown }).proposalSeq;
+    if (typeof p === "number") out.add(p);
+  }
+  return [...out].map((seq) => bySeq.get(seq) as Entry);
 }

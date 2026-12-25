@@ -8,7 +8,9 @@ import * as fc from "fast-check";
 import { base64urlnopad } from "@scure/base";
 import type { Entry } from "@saakshi/shared";
 import {
+  accountView,
   activeHolds,
+  isExpired,
   isValidRoleOrg,
   isLive,
   mayPropose,
@@ -20,6 +22,7 @@ import {
 import { DEFAULT_POLICY, zAction } from "@saakshi/shared";
 import {
   acct,
+  accountIndex,
   genesisBody,
   HASH,
   iso,
@@ -29,6 +32,7 @@ import {
   P,
   person,
   ulid,
+  served,
   type Person,
 } from "./harness.ts";
 
@@ -596,6 +600,86 @@ describe("adversarial generator (step 2.9)", () => {
         expect(counts.get(kind) ?? 0, `${kind} accepted at least once`).toBeGreaterThan(0);
       }
     },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Step 6.1: the member portal's account-scoped view equals the full replay.
+
+function checkAccountViews(l: Ledger): void {
+  const s = l.state;
+  const index = accountIndex(l.log);
+  const includedAt = new Map(l.log.map((x) => [x.entry.seq, Date.parse(x.now)]));
+  const ttl = DEFAULT_POLICY.proposalTtlSec;
+  for (const ref of new Set([...index.keys(), ...s.accounts.keys()])) {
+    // Follow card replacements back, as the portal does.
+    let entries = served(l.log, index.get(ref) ?? []);
+    let view = accountView({
+      accountRef: ref,
+      entries,
+      nowMs: l.nowMs,
+      proposalTtlSec: ttl,
+      includedAt,
+    });
+    for (let i = 0; i < 5 && view.predecessors.length > 0; i++) {
+      for (const p of view.predecessors)
+        entries = [...entries, ...served(l.log, index.get(p) ?? [])];
+      view = accountView({
+        accountRef: ref,
+        entries,
+        nowMs: l.nowMs,
+        proposalTtlSec: ttl,
+        includedAt,
+      });
+    }
+    expect(view.missingSeqs, "nothing referenced is missing").toEqual([]);
+    // Extra entries about other accounts never change the answer.
+    const whole = accountView({
+      accountRef: ref,
+      entries: l.log.map((x) => x.entry),
+      nowMs: l.nowMs,
+      proposalTtlSec: ttl,
+      includedAt,
+    });
+    const seqs = new Set(view.history.map((h) => h.seq));
+    expect({ ...whole, history: whole.history.filter((h) => seqs.has(h.seq)) }).toEqual(view);
+    // ...and every entry that moved this account's money is among those the witness served.
+    for (const h of whole.history) if (h.delta !== 0n) expect(seqs.has(h.seq)).toBe(true);
+    const account = s.accounts.get(ref);
+    expect(view.balance).toBe(account?.balance ?? 0n);
+    if (account !== undefined) expect(view.status).toBe(account.status);
+    else expect(["NONE", "PENDING"]).toContain(view.status);
+    expect(view.holds).toBe(activeHolds(s, ref, l.nowMs));
+    const loans = [...s.loans]
+      .filter(([, loan]) => loan.borrower === ref)
+      .map(([loanId, loan]) => [loanId, loan.outstanding]);
+    expect(view.loans.map((loan) => [loan.loanId, loan.outstanding])).toEqual(loans);
+    for (const p of view.proposals) {
+      const full = s.proposals.get(p.seq);
+      if (full === undefined) throw new Error("proposal unknown to the full replay");
+      const expected = full.status === "OPEN" && isExpired(full, l.nowMs) ? "EXPIRED" : full.status;
+      expect(p.status).toBe(expected);
+      expect(p.expiresAt).toBe(full.expiresAt);
+      expect(p.approvals).toBe(full.approvals.length);
+    }
+  }
+}
+
+describe("account-scoped view (step 6.1)", () => {
+  it(
+    `equals the full replay for every account over ${String(Math.max(50, Math.floor(RUNS / 3)))} random ledgers`,
+    async () => {
+      await fc.assert(
+        fc.property(fc.array(opArb, { minLength: 10, maxLength: 40 }), (ops) => {
+          const l = setup();
+          const attempts: Attempt[] = [];
+          for (const op of ops) attempt(l, op, attempts);
+          checkAccountViews(l);
+        }),
+        { numRuns: Math.max(50, Math.floor(RUNS / 3)) },
+      );
+    },
+    TIMEOUT,
   );
 });
 

@@ -1,5 +1,4 @@
 /** @saakshi/witness: validate, cosign and replicate the Saakshi log (Spec 03). */
-export { accountsTouched, proposalAccounts } from "./accounts.ts";
 export { buildWitnessApp } from "./app.ts";
 export {
   connectPostgres,
