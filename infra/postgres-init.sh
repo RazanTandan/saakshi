@@ -1,7 +1,7 @@
 #!/bin/sh
 # One database and one login per party, so a witness cannot read or write the cooperative's
 # database or another witness's. Runs once, on the first start of an empty data volume.
-# UNVERIFIED: Docker was not available on the development machine.
+# Checked 2026-12-26 with docker compose: each login can connect only to its own database.
 set -eu
 
 create() { # create <db> <user> <password>

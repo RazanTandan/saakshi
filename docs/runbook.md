@@ -37,7 +37,16 @@ One entry point (`apps/api/src/main.ts`) runs every role:
 | `sequencer`          | API and sequencer; witnesses reached over HTTP | Separated stack               |
 | `witness`            | One witness (`WITNESS_ID`)                     | Separated stack               |
 
-Separated stack with Docker: `pnpm setup:local --mode compose --force`, copy `.env.example` to `.env` and set the passwords, then `docker compose up --build`. **This is unverified:** Docker was not installed on the development machine, so `docker-compose.yml` and `infra/postgres-init.sh` have never been run. The same code paths are tested in-process against PGlite. The `Dockerfile` itself is built and smoke-tested in CI in demo mode (§8).
+Separated stack with Docker: `pnpm setup:local --mode compose --force`, copy `.env.example` to `.env` and set the passwords, then `docker compose up --build`. The API is on port 3000 and the witnesses on 4101 (regulator), 4102 (auditor) and 4103 (federation), all on 127.0.0.1 only. Check it with:
+
+```sh
+node apps/api/scripts/smoke.ts http://127.0.0.1:3000 20 regulator=http://127.0.0.1:4101,auditor=http://127.0.0.1:4102
+curl http://127.0.0.1:4103/v1/checkpoint      # each witness answers for itself
+```
+
+`pnpm setup:local --force` replaces `.local/` and `config/network.json`, so it ends any co-hosted local network you have.
+
+**Checked with Docker Desktop on 2026-12-26:** GENESIS sealed, 160 signed entries committed with 3 of 3 cosignatures and verified, the state kept across container restarts, and no party's database login can connect to another party's database. **Not wired:** the member portal and oversight app that each witness serves are given the witnesses' container addresses (`http://witness-auditor:4100`), which a browser cannot reach. Use the co-hosted setup (§1) or the demo (§8) for the web apps.
 
 `DEMO_MODE=true` (with `MODE=cohosted`) runs the public demo: personas instead of passwords, a seeded log, and a token-protected reset (§8, ADR-0017).
 
@@ -123,7 +132,7 @@ pnpm demo        # writes .local/demo.env on first use; open http://localhost:30
 
 ### Deploy (one time)
 
-1. **CI is green on `main`**, including the job "container image", which builds the Dockerfile and smoke-tests it against Postgres.
+1. **CI is green on `main`**, including the job "container image", which builds the Dockerfile and smoke-tests it against Postgres under Render's limits (0.1 CPU, 512 MB). With Docker installed, `infra/smoke-local.sh` runs the same test locally; it prints the boot time, the reset time and the memory.
 2. **Neon:** create four projects, for example `saakshi-coop`, `saakshi-w-regulator`, `saakshi-w-auditor` and `saakshi-w-federation`, all in the same region (Singapore is the closest to Nepal). From each, copy the connection string for the **direct** connection (not the pooled one), including `?sslmode=require`.
 3. **Secrets:** run `pnpm demo:secrets` and keep the output somewhere safe, such as a password manager. It is printed once.
 4. **Render:** New → Blueprint, connect the GitHub repository, and Render reads `render.yaml`. Pick the same region as Neon. Paste the eight secrets from step 3 and the four database URLs (`DATABASE_URL_COOP`, `DATABASE_URL_W_REGULATOR`, `DATABASE_URL_W_AUDITOR`, `DATABASE_URL_W_FEDERATION`), then deploy. The first build takes a few minutes. The first boot migrates the databases and seeds the demo.

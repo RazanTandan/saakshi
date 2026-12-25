@@ -1,9 +1,17 @@
-# Separated stack: Postgres, the sequencer API and three witnesses, each in its own container.
-# UNVERIFIED: Docker was not available on the development machine (see docs/runbook.md).
+# Separated stack: Postgres, the sequencer API and three witnesses, each in its own container,
+# each party with its own database login.
 #
 #   pnpm setup:local --mode compose --force     # keys, genesis and config/network.json
 #   cp .env.example .env && edit the passwords
 #   docker compose up --build
+#   node apps/api/scripts/smoke.ts http://127.0.0.1:3000 20 \
+#     regulator=http://127.0.0.1:4101,auditor=http://127.0.0.1:4102
+#
+# Checked with Docker Desktop on 2026-12-26 (docs/runbook.md §2): GENESIS sealed, 80 signed entries
+# committed with 3 of 3 cosignatures and verified by the smoke script, and no party's login can
+# connect to another party's database. Not wired here: the member portal and oversight app that
+# each witness serves (on its port, at /portal/ and /oversight/) are given the witnesses'
+# container addresses, which a browser cannot reach; use the co-hosted setup for the web apps.
 #
 # The $0 public demo does not use this file: it runs MODE=cohosted on one free instance (ADR-0007).
 
@@ -50,6 +58,8 @@ services:
 
   witness-regulator:
     <<: *app
+    ports:
+      - "127.0.0.1:4101:4100"
     environment:
       <<: *app-env
       MODE: witness
@@ -58,6 +68,8 @@ services:
 
   witness-auditor:
     <<: *app
+    ports:
+      - "127.0.0.1:4102:4100"
     environment:
       <<: *app-env
       MODE: witness
@@ -66,6 +78,8 @@ services:
 
   witness-federation:
     <<: *app
+    ports:
+      - "127.0.0.1:4103:4100"
     environment:
       <<: *app-env
       MODE: witness

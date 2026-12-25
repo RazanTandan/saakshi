@@ -50,7 +50,7 @@ In the demo the three witnesses share one server, so it shows the protocol, not 
 apps/       api (sequencer) · witness · web (staff app, member portal, oversight app)
 packages/   tlog (Merkle log) · rules (deterministic ledger rules) · shared · config
 eval/       attack suite E1–E13, conventional baseline, performance harness, deployment profile
-infra/      Postgres init for docker compose, smoke test of the demo image
+infra/      Postgres init for docker compose, smoke tests of the demo image (CI and local)
 docs/       architecture decision records (ADRs), project brief, runbook
 ```
 
@@ -79,6 +79,13 @@ SECURE_COOKIES=false pnpm start   # staff: http://127.0.0.1:3000/ · API docs: /
                                   # member portal: http://127.0.0.1:3000/w/regulator/portal/
                                   # oversight (regulator, auditor, governors): http://127.0.0.1:3000/w/regulator/oversight/
 pnpm smoke                        # signs entries, waits for 2-of-3 cosignatures, verifies proofs
+```
+
+With Docker:
+
+```bash
+infra/smoke-local.sh              # builds the image and tests it as Render runs it (0.1 CPU, 512 MB) against Postgres 17
+docker compose up --build         # separated stack: sequencer and 3 witnesses in their own containers (runbook §2)
 ```
 
 See the [runbook](docs/runbook.md) for modes, environment variables and incident handling.

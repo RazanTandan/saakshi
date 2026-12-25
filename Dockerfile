@@ -1,8 +1,8 @@
 # One image for every role (MODE=cohosted | sequencer | witness), and the $0 public demo
 # (MODE=cohosted DEMO_MODE=true on Render, ADR-0017). Node 24 runs the TypeScript sources
 # directly (type stripping), so only the web app has a build step.
-# Not built on the development machine (no Docker there): CI builds this image and smoke-tests
-# it against Postgres on every push (.github/workflows/ci.yml, job "container").
+# CI builds this image and smoke-tests it against Postgres under Render's free-plan limits on every
+# push (.github/workflows/ci.yml, job "container"); infra/smoke-local.sh runs the same test locally.
 
 FROM node:24-slim AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0

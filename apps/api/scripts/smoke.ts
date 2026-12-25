@@ -1,7 +1,10 @@
 /**
  * End-to-end check against a running server (pnpm start): signs entries with the local staff
  * keys, submits them, waits for commit and verifies everything a client should verify.
- *   node apps/api/scripts/smoke.ts [baseUrl] [members]
+ *   node apps/api/scripts/smoke.ts [baseUrl] [members] [witnessUrls]
+ * witnessUrls: where the witnesses are read, as id=url pairs separated by commas. Defaults to
+ * the co-hosted paths (baseUrl/w/<id>); the docker compose stack publishes each witness on its
+ * own port: regulator=http://127.0.0.1:4101,auditor=http://127.0.0.1:4102
  */
 import { readFileSync } from "node:fs";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -20,6 +23,13 @@ import { ulid } from "../src/ids.ts";
 
 const base = (process.argv[2] ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const members = Number(process.argv[3] ?? 3);
+const witnessUrls = new Map(
+  (process.argv[4] ?? "")
+    .split(",")
+    .filter((pair) => pair.includes("="))
+    .map((pair) => pair.split("=", 2) as [string, string]),
+);
+const witnessUrl = (id: string) => (witnessUrls.get(id) ?? `${base}/w/${id}`).replace(/\/$/, "");
 const network = loadNetworkConfig("config/network.json");
 const keyOf = (person: string) =>
   JSON.parse(readFileSync(`.local/keys/${person}.json`, "utf8")) as {
@@ -44,7 +54,7 @@ async function post(
 }
 
 async function get(path: string): Promise<Record<string, unknown>> {
-  const res = await fetch(`${base}${path}`);
+  const res = await fetch(path.startsWith("http") ? path : `${base}${path}`);
   return (await res.json()) as Record<string, unknown>;
 }
 
@@ -111,7 +121,7 @@ const trust = {
   quorum: network.quorum,
 };
 if (!isCommitted(cp, trust)) throw new Error("checkpoint lacks a valid quorum of cosignatures");
-const entry = (await get(`/w/regulator/v1/entries?from=${String(last.seq)}&limit=1`))[
+const entry = (await get(`${witnessUrl("regulator")}/v1/entries?from=${String(last.seq)}&limit=1`))[
   "entries"
 ] as unknown[];
 const leaf = leafHash(entryLeafData(entry[0] as never));
@@ -122,7 +132,7 @@ console.warn(
   `verified: ${String(cp.cosignatures.length)} cosignatures, inclusion proof OK at size ${String(cp.treeSize)}`,
 );
 
-const view = await get(`/w/auditor/v1/accounts/${refs[0] ?? ""}`);
+const view = await get(`${witnessUrl("auditor")}/v1/accounts/${refs[0] ?? ""}`);
 console.warn(
   `witness account view: ${String((view["entries"] as unknown[]).length)} entries for the first member`,
 );

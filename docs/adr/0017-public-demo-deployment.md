@@ -51,9 +51,11 @@ Two of these facts shape the design. **0.1 CPU** makes every signature check abo
 8. **Nightly job.** At 20:15 UTC (02:00 in Nepal), `.github/workflows/demo.yml` fetches the latest cosigned checkpoint from two witnesses and commits it to a `checkpoints` branch, then resets the demo and waits for the new log.
    - It commits to a separate branch, because a commit to `main` would trigger CI and redeploy the service every night.
    - Without the `DEMO_URL` secret the job only reports that nothing is deployed.
-9. **The image is built and tested in CI, not on the development machine.** The machine has no Docker. The Dockerfile has two stages: one builds the web apps, and the runtime stage has the API's production dependencies and the built files.
-   - CI builds the image and runs `infra/smoke-demo.sh` against Postgres 17, with each database owned by an ordinary role as on Neon.
+9. **The image is smoke-tested under Render's limits, in CI and locally.** The Dockerfile has two stages: one builds the web apps, and the runtime stage has the API's production dependencies and the built files.
+   - CI builds the image and runs `infra/smoke-demo.sh` against Postgres 17, with each database owned by an ordinary role as on Neon. `infra/smoke-local.sh` runs the same test on any machine with Docker.
+   - The container runs with `--cpus 0.1 --memory 512m`, Render's free plan, so its boot and reset times are measured under that CPU quota rather than projected.
    - The smoke test checks boot and seed, the three apps and the demo routes, memory under 512 MB (`docker stats`), and a reset to a new log.
+   - pnpm 12 refuses to install while a dependency's build script is neither allowed nor denied. `pnpm-workspace.yaml` denies esbuild's (`allowBuilds: esbuild: false`): the development machine never ran it and every test passes without it, and the image then runs no third-party install scripts.
 10. **Codespaces** runs the same demo locally on embedded databases: `.devcontainer/` installs Node 24 and pnpm, and `pnpm demo` writes `.local/demo.env` on first use.
 
 ## Consequences
@@ -70,6 +72,15 @@ Two of these facts shape the design. **0.1 CPU** makes every signature check abo
 - a fresh boot about 22 s, a restart with a day's log about 36 s;
 - at most about 5 visitor entries per second.
 
+**Measured under Render's CPU and memory limits** (Docker Desktop, `--cpus 0.1 --memory 512m`, Postgres 17 in another container, 2026-12-26). These replace the projection for boot:
+
+- a fresh boot to healthy, including migrations and the seed: 28 to 37 s over three runs;
+- a restart with the 49-entry demo log: 28 to 29 s, about the same as a fresh boot, so at this size most of the time is Node loading the code on a tenth of a CPU, not replaying the log;
+- a reset (wipe, new GENESIS, seed, restart in-process): 10 s;
+- memory: 61 to 72 MiB of the 512 MiB limit. Node sizes its heap to the container's limit, which is why this is far below the 232 MB measured without one.
+
+The projection above was optimistic for boot (22 s projected, 28 to 37 s measured). Docker's CPU quota is an emulation of Render's instance, not the instance itself, and the databases were local rather than on Neon.
+
 That is enough for a demo, and it is why the reset is nightly. The M8 finding still stands: boot time grows with the log, because replay re-verifies every signature (ADR-0016). A demo that kept its log for months would not stay usable on this instance.
 
 **Honest limits, also stated on every demo page and in the README:**
@@ -80,7 +91,6 @@ That is enough for a demo, and it is why the reset is nightly. The M8 finding st
 
 **Not verified yet.** It will be verified when deployed:
 
-- the Docker image, until CI runs it;
-- `DROP SCHEMA` on Neon itself (CI checks it on Postgres 17 with an ordinary owner role);
+- `DROP SCHEMA` on Neon itself (the smoke test checks it on Postgres 17 with an ordinary owner role, in CI and locally);
 - the Codespaces configuration;
 - the live service: the public URL, memory on Render, Neon scaling to zero, and a $0 bill. The runbook (§8) lists the checks to run once it is deployed.
