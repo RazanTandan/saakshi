@@ -308,6 +308,7 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
         witness: w,
         prefix: `/w/${w.id}`,
         publicUrls,
+        sequencerUrl: "", // the oversight app submits to this same origin
         ...portalRootOption(env),
       });
       w.startGossip(gossipMs, async (url) => byUrl.get(url)?.latestCheckpoint()?.json ?? null);

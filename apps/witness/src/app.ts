@@ -6,7 +6,7 @@ import type { Witness } from "./witness.ts";
 export async function buildWitnessApp(
   witness: Witness,
   logger = false,
-  opts: { portalRoot?: string } = {},
+  opts: { portalRoot?: string; sequencerUrl?: string } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({ logger, bodyLimit: 4 * 1024 * 1024 });
   await app.register(witnessPlugin, { witness, ...opts });

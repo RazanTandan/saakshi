@@ -188,8 +188,10 @@ describe("runtime", () => {
     }
     const cfg = (await r.app.inject({ url: "/w/regulator/v1/network" })).json<{
       witnesses: { url: string }[];
+      sequencerUrl: string;
     }>();
     expect(cfg.witnesses.map((w) => w.url)).toEqual(WITNESSES.map((id) => `/w/${id}`));
+    expect(cfg.sequencerUrl).toBe(""); // the oversight app submits to its own origin
     const off = await start({ ...env, DATABASE_URL_COOP: "pglite:memory", PORTAL_ROOT: "off" });
     running.push(off);
     expect((await off.app.inject({ url: "/w/regulator/portal/" })).statusCode).toBe(404);

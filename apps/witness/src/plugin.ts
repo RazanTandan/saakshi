@@ -3,7 +3,7 @@
  * `app.register(witnessPlugin, { witness, prefix: "/w/regulator" })` for the co-hosted demo.
  */
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
-import { b64, signedCheckpointToJson } from "@saakshi/tlog";
+import { b64, b64url, signedCheckpointToJson } from "@saakshi/tlog";
 import { registerPortal } from "./portal.ts";
 import type { Reply, Witness } from "./witness.ts";
 
@@ -17,6 +17,11 @@ export interface WitnessPluginOptions {
   publicUrls?: Readonly<Record<string, string>>;
   /** Folder of the built member portal (apps/web/dist-portal), served at `/portal/`. */
   portalRoot?: string;
+  /**
+   * Where browsers reach the sequencer ("" for this same origin, as co-hosted). Defaults to the
+   * network config's `sequencerUrl`.
+   */
+  sequencerUrl?: string;
 }
 
 const MAX_PAGE = 500;
@@ -46,22 +51,34 @@ function toJson(value: unknown): unknown {
 
 export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
   app: FastifyInstance,
-  { witness, publicUrls, portalRoot },
+  { witness, publicUrls, portalRoot, sequencerUrl },
 ) => {
   const urlOf = (w: { id: string; url: string }) => publicUrls?.[w.id] ?? w.url;
+  const publicSequencerUrl = sequencerUrl ?? witness.network.sequencerUrl ?? null;
 
   // Reads are public and carry no credentials, so any origin may read them: a portal served
-  // by one witness cross-checks the others (Spec 03 §10). Writes stay same-origin.
+  // by one witness cross-checks the others (Spec 03 §10). A veto is authenticated by its own
+  // signature and must reach every witness from the regulator's or auditor's page (Spec 03 §8).
+  // Other writes stay same-origin.
+  const vetoes = (url: string) => url.split("?")[0]?.endsWith("/v1/vetoes") === true;
   app.addHook("onSend", async (req, reply) => {
-    if (req.method === "GET") reply.header("access-control-allow-origin", "*");
+    if (req.method === "GET" || vetoes(req.url)) reply.header("access-control-allow-origin", "*");
   });
   if (portalRoot !== undefined) {
-    await registerPortal(app, portalRoot, witness.network.witnesses.map(urlOf));
+    await registerPortal(app, portalRoot, witness.network.witnesses.map(urlOf), publicSequencerUrl);
   }
 
   // --- writes -------------------------------------------------------------
   app.post("/v1/checkpoints", async (req, reply) => send(reply, await witness.submit(req.body)));
   app.post("/v1/vetoes", async (req, reply) => send(reply, await witness.submitVeto(req.body)));
+  app.options("/v1/vetoes", async (_req, reply) =>
+    reply
+      .header("access-control-allow-methods", "POST")
+      .header("access-control-allow-headers", "content-type")
+      .header("access-control-max-age", "600")
+      .code(204)
+      .send(),
+  );
   app.post("/v1/committed", async (req, reply) =>
     send(reply, await witness.receiveCommitted(req.body)),
   );
@@ -93,7 +110,25 @@ export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
         url: urlOf(w),
       })),
       self: witness.id,
+      sequencerUrl: publicSequencerUrl,
       proposalTtlSec: witness.rules.policy?.proposalTtlSec ?? null,
+    };
+  });
+
+  /** A key as this witness's replay holds it: how the oversight app checks a key file. */
+  app.get("/v1/keys/:keyId", async (req, reply) => {
+    const { keyId } = req.params as { keyId: string };
+    const key = witness.rules.registry.get(keyId);
+    if (key === undefined) return reply.code(404).send({ error: "unknown-key" });
+    return {
+      keyId,
+      publicKey: b64url.encode(key.publicKey),
+      role: key.role,
+      personId: key.personId,
+      orgId: key.orgId,
+      ...(key.branchId === undefined ? {} : { branchId: key.branchId }),
+      status: key.status,
+      addedSeq: key.addedSeq,
     };
   });
 
