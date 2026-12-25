@@ -110,6 +110,7 @@ export function StaffKeysPage() {
   const staff = useQuery({
     queryKey: ["staff"],
     queryFn: () => api.get<{ items: StaffListItem[] }>("/v1/staff"),
+    staleTime: 0, // an enrolment or a key change may have happened in another browser
   });
   // Live key proposals ("open" and "ready" are separate filters).
   const live = useQuery({
@@ -124,6 +125,7 @@ export function StaffKeysPage() {
         p.action.type.startsWith("GOV_"),
       );
     },
+    staleTime: 0,
   });
   return (
     <main className="page">

@@ -7,25 +7,17 @@
  * down (the coop API goes with it) before opening the portal. The card is checked by typing
  * the backup code, in English and Nepali, and by scanning its QR code with a fake camera.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { generateLocalNetwork, WITNESSES } from "@saakshi/api/local-network";
-import { start, type Running } from "@saakshi/api/runtime";
 import { cardCodes, parseCardInput } from "@saakshi/shared";
 import { formatPaisa, type Locale } from "../src/lib/money.ts";
 import { writeQrVideo } from "./fake-camera.ts";
+import { SeparatedNetwork } from "./separated.ts";
 import { E2E_PORT, messages } from "./state.ts";
-import { RS, Staff } from "./staff.ts";
-
-const host = "127.0.0.1";
-const witnessPort = (i: number) => E2E_PORT + 1 + i;
-const sequencerPort = E2E_PORT + 4;
-const sequencerUrl = `http://${host}:${String(sequencerPort)}`;
-const regulatorUrl = `http://${host}:${String(witnessPort(0))}`;
+import { RS } from "./staff.ts";
 
 // The fake camera's video must exist when the browser starts; the card is drawn into it later.
 const camera = join(tmpdir(), `saakshi-card-${String(process.pid)}.y4m`);
@@ -40,71 +32,23 @@ test.use({
   },
 });
 
-const web = fileURLToPath(new URL("..", import.meta.url));
-let dir = "";
-const witnesses: Running[] = [];
-let sequencer: Running | undefined;
-let staff: { username: string; password: string }[] = [];
-const keyFiles: Record<string, string> = {};
+let net: SeparatedNetwork;
+let regulatorUrl = "";
+let sequencerUrl = "";
 
 test.beforeAll(async () => {
-  const net = generateLocalNetwork({
-    mode: "compose",
-    origin: sequencerUrl,
-    witnessUrls: Object.fromEntries(
-      WITNESSES.map((id, i) => [id, `http://${host}:${String(witnessPort(i))}`]),
-    ),
-  });
-  staff = net.staff;
-  dir = mkdtempSync(join(tmpdir(), "saakshi-e2e-portal-"));
-  for (const [path, value] of Object.entries(net.files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), JSON.stringify(value));
-    const m = /^\.local\/keys\/(.+)\.json$/.exec(path);
-    if (m?.[1] !== undefined) keyFiles[m[1]] = JSON.stringify(value);
-  }
-  const env: Record<string, string> = {
-    NETWORK_CONFIG: join(dir, "config/network.json"),
-    SECRETS_FILE: join(dir, ".local/secrets.json"),
-    GENESIS_FILE: join(dir, ".local/genesis.json"),
-    STAFF_FILE: join(dir, ".local/staff.json"),
-    LOG_LEVEL: "silent",
-    BATCH_INTERVAL_MS: "50",
-    GOSSIP_INTERVAL_MS: "3600000",
-    SECURE_COOKIES: "false",
-    LOGIN_LIMIT_PER_IP: "10000",
-    WEB_ROOT: join(web, "dist"),
-    PORTAL_ROOT: join(web, "dist-portal"),
-  };
-  for (const [i, id] of WITNESSES.entries()) {
-    const w = await start({
-      ...env,
-      MODE: "witness",
-      WITNESS_ID: id,
-      DATABASE_URL: "pglite:memory",
-    });
-    witnesses.push(w);
-    await w.app.listen({ port: witnessPort(i), host });
-  }
-  sequencer = await start({ ...env, MODE: "sequencer", DATABASE_URL_COOP: "pglite:memory" });
-  await sequencer.app.listen({ port: sequencerPort, host });
+  net = await SeparatedNetwork.start(E2E_PORT);
+  regulatorUrl = net.witnessUrls.regulator;
+  sequencerUrl = net.sequencerUrl;
 });
 
 test.afterAll(async () => {
-  await sequencer?.close();
-  for (const w of witnesses) await w.close();
-  rmSync(dir, { recursive: true, force: true });
+  await net.close();
   rmSync(camera, { force: true });
 });
 
-async function signIn(browser: Parameters<typeof Staff.signIn>[0], username: string) {
-  const password = staff.find((s) => s.username === username)?.password;
-  return Staff.signIn(browser, username, "en", {
-    baseURL: sequencerUrl,
-    ...(password === undefined ? {} : { password }),
-    ...(keyFiles[username] === undefined ? {} : { keyFile: keyFiles[username] }),
-  });
-}
+const signIn = (browser: Parameters<SeparatedNetwork["signIn"]>[0], username: string) =>
+  net.signIn(browser, username);
 
 async function axe(page: Page): Promise<void> {
   const result = await new AxeBuilder({ page })
@@ -195,8 +139,7 @@ test("a member verifies their balance with the coop API stopped", async ({ brows
       { timeout: 15_000 },
     )
     .toBe(true);
-  await sequencer?.close();
-  sequencer = undefined;
+  await net.stopSequencer();
   await expect(fetch(`${sequencerUrl}/v1/health/live`)).rejects.toThrow();
 
   // The member's side: the portal from the regulator's witness.
@@ -231,9 +174,9 @@ test("a member verifies their balance with the coop API stopped", async ({ brows
   // Only witnesses were asked, and the card's code was never sent anywhere.
   expect(requests.length).toBeGreaterThan(0);
   for (const url of requests) {
-    expect(new URL(url).port).not.toBe(String(sequencerPort));
+    expect(new URL(url).origin).not.toBe(sequencerUrl);
     expect(url).not.toContain(code);
   }
-  expect(requests.some((u) => u.startsWith(`http://${host}:${String(witnessPort(1))}`))).toBe(true);
+  expect(requests.some((u) => u.startsWith(net.witnessUrls.auditor))).toBe(true);
   await context.close();
 });
