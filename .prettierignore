@@ -16,3 +16,5 @@ apps/api/openapi.json
 eval/results.md
 eval/results.json
 eval/results-quick.*
+eval/deploy-profile.md
+eval/deploy-profile.json

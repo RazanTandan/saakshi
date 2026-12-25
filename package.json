@@ -20,7 +20,8 @@
     "setup:local": "pnpm --filter @saakshi/api setup:local --",
     "start": "node apps/api/src/main.ts",
     "smoke": "node apps/api/scripts/smoke.ts",
-    "eval": "pnpm --filter @saakshi/eval eval --"
+    "eval": "pnpm --filter @saakshi/eval eval --",
+    "eval:deploy": "pnpm --filter @saakshi/eval eval:deploy --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

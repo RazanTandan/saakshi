@@ -1,0 +1,39 @@
+{
+  "env": {
+    "generatedAt": "2026-12-25T13:40:20.915Z",
+    "commit": "685b21f + uncommitted changes",
+    "node": "24.12.0",
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "AMD Ryzen 5 8645HS w/ Radeon 760M Graphics × 12",
+    "memoryGb": 15
+  },
+  "profile": {
+    "freshBoot": {
+      "entries": 49,
+      "wallMs": 1447.4047999999998,
+      "cpuMs": 2171,
+      "rssMb": 217.86328125
+    },
+    "traffic": {
+      "entries": 300,
+      "seconds": 60.309,
+      "cpuMsPerEntry": 21.406666666666666,
+      "p50LatencyMs": 1152.2000999999982,
+      "p95LatencyMs": 2028.3381999999983,
+      "peakRssMb": 231.62890625
+    },
+    "restartBoot": {
+      "entries": 349,
+      "wallMs": 2268.6099000000004,
+      "cpuMs": 3609,
+      "rssMb": 219.95703125
+    },
+    "dbRssMb": 831.390625,
+    "projection": {
+      "cpuShare": 0.1,
+      "freshBootMs": 21710,
+      "restartBootMs": 36090,
+      "perEntryMs": 214.06666666666666
+    }
+  }
+}

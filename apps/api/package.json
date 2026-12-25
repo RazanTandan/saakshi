@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./runtime": "./src/runtime.ts",
-    "./local-network": "./src/local-network.ts"
+    "./local-network": "./src/local-network.ts",
+    "./demo": "./src/demo/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -36,6 +37,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite-socket": "0.3.5",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11"
   }

@@ -57,16 +57,21 @@ class Child {
     });
   }
 
-  rssMb(): Promise<number> {
+  /** Sends `{type}` and resolves with the child's answer of the same type. */
+  ask(type: string): Promise<Record<string, unknown>> {
     return new Promise((resolve) => {
-      const on = (m: { type?: string; rss?: number }) => {
-        if (m.type !== "rss") return;
+      const on = (m: Record<string, unknown>) => {
+        if (m["type"] !== type) return;
         this.child.off("message", on);
-        resolve((m.rss ?? 0) / MB);
+        resolve(m);
       };
       this.child.on("message", on);
-      this.child.send({ type: "rss" });
+      this.child.send({ type });
     });
+  }
+
+  async rssMb(): Promise<number> {
+    return Number((await this.ask("rss"))["rss"] ?? 0) / MB;
   }
 
   stop(): Promise<void> {
@@ -101,6 +106,11 @@ export class DbServer {
     const dirs: Record<string, string> = {};
     for (const [k, v] of Object.entries(h.env))
       if (k.startsWith("DATABASE_URL_")) dirs[k] = v.replace(/^pglite:/, "");
+    return DbServer.startDirs(dirs);
+  }
+
+  /** Serves each PGlite directory, keyed by the env var that will name its URL. */
+  static async startDirs(dirs: Record<string, string>): Promise<DbServer> {
     const child = await Child.fork(DB_SERVER, dirs, 600_000);
     const ports = child.ready["ports"] as Record<string, number>;
     const env: Record<string, string> = {};
@@ -122,6 +132,8 @@ export class Server {
   readonly base: string;
   readonly bootMs: number;
   readonly bootRssMb: number;
+  /** CPU time (user + system) the process had used when it was listening, imports included. */
+  readonly bootCpuMs: number;
   private readonly child: Child;
 
   private constructor(child: Child) {
@@ -129,6 +141,17 @@ export class Server {
     this.base = `http://127.0.0.1:${String(child.ready["port"])}`;
     this.bootMs = Number(child.ready["bootMs"]);
     this.bootRssMb = Number(child.ready["rss"]) / MB;
+    this.bootCpuMs = Number(child.ready["cpuMs"]);
+  }
+
+  /** Starts the server child with exactly this environment. */
+  static async startEnv(env: Record<string, string>, timeoutMs = 600_000): Promise<Server> {
+    return new Server(await Child.fork(SERVER, env, timeoutMs));
+  }
+
+  /** CPU time the server process has used so far, in ms. */
+  async cpuMs(): Promise<number> {
+    return Number((await this.child.ask("cpu"))["cpuMs"]);
   }
 
   /** Starts the co-hosted server on the history's databases (or `dbEnv`'s); resolves when it listens. */
