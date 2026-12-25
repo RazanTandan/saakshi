@@ -77,6 +77,13 @@ export function generateLocalNetwork(opts: {
       displayName: "Sita Teller",
     },
     {
+      personId: "teller2",
+      role: "TELLER",
+      orgId: "COOP",
+      branchId: "ktm",
+      displayName: "Bina Teller",
+    },
+    {
       personId: "manager1",
       role: "MANAGER",
       orgId: "COOP",

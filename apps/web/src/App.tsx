@@ -13,6 +13,7 @@ import { LoginPage } from "./pages/LoginPage.tsx";
 import { MemberPage, MembersPage } from "./pages/MembersPage.tsx";
 import { NewMemberPage } from "./pages/NewMemberPage.tsx";
 import { ProposalPage, ProposalsPage } from "./pages/ProposalsPage.tsx";
+import { StaffKeysPage } from "./pages/StaffKeysPage.tsx";
 import { SessionProvider, useSession } from "./session.tsx";
 import { Loading } from "./ui/common.tsx";
 import { EventsContext } from "./ui/intent.tsx";
@@ -109,6 +110,7 @@ function Shell() {
             </Fresh>
           }
         />
+        <Route path="staff-keys" element={<StaffKeysPage />} />
         <Route path="proposals" element={<ProposalsPage />} />
         <Route path="proposals/:seq" element={<ProposalPage />} />
       </Route>

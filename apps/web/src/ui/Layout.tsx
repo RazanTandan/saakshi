@@ -14,6 +14,7 @@ const NAV: { to: string; key: string; roles: StaffRole[] }[] = [
   { to: "/withdraw", key: "nav.withdraw", roles: ["TELLER", "MANAGER"] },
   { to: "/cash-count", key: "nav.cashCount", roles: ["TELLER"] },
   { to: "/proposals", key: "nav.proposals", roles: ["TELLER", "MANAGER", "BOARD"] },
+  { to: "/staff-keys", key: "nav.staffKeys", roles: ["MANAGER"] },
 ];
 
 /** Read-only mode, missing witness quorum and lost connection, checked every 10 s. */

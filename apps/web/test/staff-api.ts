@@ -32,6 +32,17 @@ export class StaffApi {
     return new StaffApi(api, { logId, keyId: key.keyId, secretKey: key.secretKey });
   }
 
+  /**
+   * A signer with no session: GOVERNORs (and the regulator and auditor) have no coop login.
+   * POST /v1/intents is authenticated by the signature alone (Spec 05).
+   */
+  static async keyOnly(personId: string): Promise<StaffApi> {
+    const api = new Api({ fetch: serverFetch() });
+    const { logId } = await api.get<{ logId: string }>("/v1/config");
+    const key = parseKeyFile(keyFileOf(personId));
+    return new StaffApi(api, { logId, keyId: key.keyId, secretKey: key.secretKey });
+  }
+
   /** Signs, submits and waits until 2 of 3 witnesses cosigned. Returns the entry's seq. */
   async sign(kind: SignedJson["kind"], body: Record<string, unknown>): Promise<number> {
     const accepted = await submitIntent(this.api, signIntent(this.signer, kind, body));
