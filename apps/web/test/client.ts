@@ -1,8 +1,9 @@
 /** A fetch bound to the test server with its own cookie jar: one per simulated browser. */
 import { inject } from "vitest";
 
-export function serverFetch(): typeof fetch & { clearCookies(): void } {
-  const base = inject("apiBase");
+export function serverFetch(
+  base: string = inject("apiBase"),
+): typeof fetch & { clearCookies(): void } {
   let cookie: string | null = null;
   const f = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const path =

@@ -19,6 +19,8 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "setup:local": "pnpm --filter @saakshi/api setup:local --",
     "start": "node apps/api/src/main.ts",
+    "demo": "node apps/api/scripts/demo-secrets.ts --write-local && node --env-file=.local/demo.env apps/api/src/main.ts",
+    "demo:secrets": "node apps/api/scripts/demo-secrets.ts",
     "smoke": "node apps/api/scripts/smoke.ts",
     "eval": "pnpm --filter @saakshi/eval eval --",
     "eval:deploy": "pnpm --filter @saakshi/eval eval:deploy --"

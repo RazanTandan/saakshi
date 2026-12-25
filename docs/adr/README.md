@@ -20,3 +20,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0014](0014-member-portal.md)                                     | The member portal                                             | Accepted |
 | [0015](0015-loans-oversight-and-governance.md)                    | Loans, the oversight app, vetoes and key governance           | Accepted |
 | [0016](0016-evaluation-harness.md)                                | The evaluation harness                                        | Accepted |
+| [0017](0017-public-demo-deployment.md)                            | The public demo deployment                                    | Accepted |

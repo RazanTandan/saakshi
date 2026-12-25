@@ -1,12 +1,19 @@
-node_modules
 **/node_modules
 .git
+.github
 .local
 .env
 config/network.json
 research
 planning
+docs
+checkpoints
 coverage
 **/coverage
-apps/web/*
-!apps/web/package.json
+**/dist
+**/dist-portal
+apps/web/test-results
+apps/web/playwright-report
+# eval is not in the image; only its manifest, which the workspace lockfile names
+eval/*
+!eval/package.json

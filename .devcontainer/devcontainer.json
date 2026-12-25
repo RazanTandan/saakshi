@@ -1,0 +1,16 @@
+{
+  // GitHub Codespaces / VS Code dev container: Node 24 and pnpm, no Docker and no services.
+  // After it starts: `pnpm demo` runs the public demo locally on embedded databases (PGlite),
+  // and the staff app opens on the forwarded port 3000. See docs/runbook.md §8.
+  "name": "Saakshi",
+  "image": "node:24-bookworm",
+  "remoteUser": "node",
+  "containerEnv": { "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0" },
+  "remoteEnv": { "PATH": "/home/node/.local/bin:${containerEnv:PATH}" },
+  "postCreateCommand": "mkdir -p ~/.local/bin && corepack enable --install-directory ~/.local/bin && pnpm install && pnpm --filter @saakshi/web build",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "Saakshi", "onAutoForward": "openBrowser" } },
+  "customizations": {
+    "vscode": { "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode"] }
+  }
+}

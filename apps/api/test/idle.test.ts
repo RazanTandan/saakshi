@@ -79,15 +79,14 @@ it("sends no database queries while idle, uptime pings included", async () => {
   await new Promise((r) => setTimeout(r, 500)); // let the last replication round finish
   queries = [];
 
-  const deadline = Date.now() + 3_000; // ≈ 150 batch rounds and 60 gossip rounds
-  let pings = 0;
-  while (Date.now() < deadline) {
+  // 40 pings 50 ms apart: at least 2 s, about 100 batch rounds and 40 gossip rounds.
+  const started = Date.now();
+  for (let i = 0; i < 40; i++) {
     const res = await fetch(`${served.address}/v1/health/live`);
     expect(res.status).toBe(200);
-    pings++;
     await new Promise((r) => setTimeout(r, 50));
   }
-  expect(pings).toBeGreaterThan(20);
+  expect(Date.now() - started).toBeGreaterThanOrEqual(2_000);
   expect(queries).toEqual([]);
 
   // And the readiness probe does query, which is why the pinger must not use it.

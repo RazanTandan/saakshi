@@ -1,0 +1,46 @@
+# Render Blueprint for the $0 public demo (ADR-0017, docs/runbook.md §8).
+# One free web service runs the API, the three witnesses and the web apps from the Dockerfile.
+# Secrets are entered in the Render dashboard when the Blueprint is created (sync: false):
+# generate them with `pnpm demo:secrets`; the four database URLs come from four Neon projects.
+services:
+  - type: web
+    name: saakshi
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v1/health/live # never touches the databases, so Neon can scale to zero
+    autoDeployTrigger: commit
+    envVars:
+      - key: MODE
+        value: cohosted
+      - key: DEMO_MODE
+        value: "true"
+      - key: PORT
+        value: "10000"
+      - key: LOG_LEVEL
+        value: info
+      # PUBLIC_ORIGIN is optional: Render sets RENDER_EXTERNAL_URL, which the server uses.
+      - key: SEQUENCER_SECRET_KEY
+        sync: false
+      - key: WITNESS_SECRET_KEY_REGULATOR
+        sync: false
+      - key: WITNESS_SECRET_KEY_AUDITOR
+        sync: false
+      - key: WITNESS_SECRET_KEY_FEDERATION
+        sync: false
+      - key: PII_ENC_KEY
+        sync: false
+      - key: PII_HMAC_KEY
+        sync: false
+      - key: DEMO_SEED
+        sync: false
+      - key: DEMO_RESET_TOKEN
+        sync: false
+      - key: DATABASE_URL_COOP
+        sync: false
+      - key: DATABASE_URL_W_REGULATOR
+        sync: false
+      - key: DATABASE_URL_W_AUDITOR
+        sync: false
+      - key: DATABASE_URL_W_FEDERATION
+        sync: false

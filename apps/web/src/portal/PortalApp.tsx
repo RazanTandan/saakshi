@@ -64,13 +64,14 @@ function Portal({
   useEffect(() => {
     if (sequencerUrl === null || sequencerUrl === undefined) return;
     let live = true;
-    void fetchDemo(sequencerUrl.replace(/\/+$/, "")).then((d) => {
+    const base = sequencerUrl === "" ? new URL(pageUrl).origin : sequencerUrl.replace(/\/+$/, "");
+    void fetchDemo(base).then((d) => {
       if (live) setDemo(d);
     });
     return () => {
       live = false;
     };
-  }, [sequencerUrl]);
+  }, [sequencerUrl, pageUrl]);
 
   useEffect(() => {
     let live = true;

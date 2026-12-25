@@ -80,3 +80,38 @@ jobs:
             apps/web/playwright-report/
             apps/web/test-results/
           retention-days: 7
+
+  container:
+    name: container image (build, smoke test against Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t saakshi:ci .
+
+      # As on Neon: each database is owned by an ordinary login role, not a superuser, so the
+      # demo reset's DROP SCHEMA works only through database ownership.
+      - name: Four databases owned by an ordinary role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -c "create role demo login password 'demo'"
+          for db in coop w_regulator w_auditor w_federation; do
+            psql -h localhost -U postgres -c "create database $db owner demo"
+          done
+
+      - name: Demo smoke test (boot, seed, apps served, memory under 512 MB, reset)
+        run: infra/smoke-demo.sh saakshi:ci postgres://demo:demo@localhost:5432
