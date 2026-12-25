@@ -21,6 +21,8 @@ pnpm smoke                  # signs and submits entries, checks commit and inclu
 - **Start the server within 10 minutes of setup.** The GENESIS entry is signed at setup time, and every entry must be sealed within 10 minutes of its signature (Spec 02 §3). If you wait too long the server refuses to start with `stale-or-future`. Fix it with `pnpm setup:local --force` and delete `.local/db/`.
 - The staff app is at `http://127.0.0.1:3000/` once it is built (`pnpm --filter @saakshi/web build`). Sign in with a username and password from `.local/staff.json`; the first time in a browser it asks for your key file, `.local/keys/<username>.json`, and stores it encrypted with your password.
 - The member portal is served by the witnesses: `http://127.0.0.1:3000/w/regulator/portal/` in co-hosted mode (built by the same command). Type the backup code printed on a member card. The portal talks only to the witnesses, so it keeps working when the coop API is down; in co-hosted mode they share one process, so that is shown by the separated network in `apps/web/e2e/portal.spec.ts`.
+- The oversight app for the regulator, auditor and governors is also served by the witnesses: `http://127.0.0.1:3000/w/regulator/oversight/` (or `/w/auditor/…`, `/w/federation/…`). Import the person's key file (`.local/keys/regulator1.json`, `auditor1.json`, `gov_reg.json`, `gov_aud.json`, `gov_fed.json`) and choose a password to keep it encrypted in that browser. It shows flagged proposals, cash-count differences and alerts, and lets the person approve or veto. Approve and veto entries go to the sequencer at the network config's `sequencerUrl`; vetoes also go to every witness.
+- To try a key rotation: as `manager1`, open Staff keys and propose revoking `teller2`'s key. Two governors from different organisations approve it in the oversight app, and the manager executes it. `teller2` then signs in, creates a new key, and the manager proposes adding it. Adding waits 24 hours under the default policy before it can be executed.
 - For work on the app itself, run `pnpm --filter @saakshi/web dev` next to `pnpm start`: Vite serves the app on port 5173 and passes `/v1` and `/w` to the API (`SAAKSHI_API` changes the target).
 - The API docs are at `http://127.0.0.1:3000/docs`. The contract is `apps/api/openapi.json`.
 - In co-hosted mode the witnesses are mounted at `/w/regulator`, `/w/auditor` and `/w/federation`.
@@ -39,25 +41,25 @@ Separated stack with Docker: `pnpm setup:local --mode compose --force`, copy `.e
 
 ## 3. Environment variables
 
-| Variable                                          | Default                                     | Meaning                                                                                     |
-| ------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `MODE`                                            | `cohosted`                                  | See above                                                                                   |
-| `PORT` / `HOST`                                   | `3000` (witness `4100`) / `127.0.0.1`       | Listen address. Containers set `HOST=0.0.0.0`                                               |
-| `NETWORK_CONFIG`                                  | `config/network.json`                       | Public network config: log id, keys, witness URLs, quorum                                   |
-| `SECRETS_FILE`                                    | `.local/secrets.json`                       | Signing and PII keys. Each key can be overridden by the variables below                     |
-| `SEQUENCER_SECRET_KEY`, `WITNESS_SECRET_KEY_<ID>` | from `SECRETS_FILE`                         | Ed25519 secret keys (base64url)                                                             |
-| `PII_ENC_KEY`, `PII_HMAC_KEY`                     | from `SECRETS_FILE`                         | 32-byte keys for member PII encryption and NID lookup                                       |
-| `DATABASE_URL_COOP`, `DATABASE_URL_W_<ID>`        | `pglite:.local/db/<name>`                   | `postgres://…`, `pglite:<dir>` or `pglite:memory`                                           |
-| `DATABASE_URL`                                    | as above                                    | The database of a `MODE=witness` process                                                    |
-| `GENESIS_FILE` / `STAFF_FILE`                     | `.local/genesis.json` / `.local/staff.json` | Used only on an empty database                                                              |
-| `BATCH_INTERVAL_MS`                               | `2000`                                      | How often waiting entries are sealed and sent to the witnesses                              |
-| `GOSSIP_INTERVAL_MS`                              | `10000`                                     | How often witnesses compare checkpoints with each other                                     |
-| `INTENT_LIMIT_PER_KEY`                            | `120`                                       | Intents per signing key per minute. Raise only for load tests                               |
-| `LOGIN_LIMIT_PER_IP`                              | `5`                                         | Login attempts per IP per minute. Raise only for tests on one machine                       |
-| `WEB_ROOT`                                        | `apps/web/dist` if built                    | Folder of the built staff app served at `/`; `off` serves only the API                      |
-| `PORTAL_ROOT`                                     | `apps/web/dist-portal` if built             | Folder of the built member portal, served by every witness at `/portal/`; `off` disables it |
-| `SECURE_COOKIES`                                  | `true`                                      | Set `false` only for plain-HTTP local runs                                                  |
-| `LOG_LEVEL`                                       | `info`                                      | pino level, or `silent`. Cookies, auth and CSRF headers are always redacted                 |
+| Variable                                          | Default                                     | Meaning                                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `MODE`                                            | `cohosted`                                  | See above                                                                                                                         |
+| `PORT` / `HOST`                                   | `3000` (witness `4100`) / `127.0.0.1`       | Listen address. Containers set `HOST=0.0.0.0`                                                                                     |
+| `NETWORK_CONFIG`                                  | `config/network.json`                       | Public network config: log id, keys, witness URLs, quorum, optional sequencer URL for browsers                                    |
+| `SECRETS_FILE`                                    | `.local/secrets.json`                       | Signing and PII keys. Each key can be overridden by the variables below                                                           |
+| `SEQUENCER_SECRET_KEY`, `WITNESS_SECRET_KEY_<ID>` | from `SECRETS_FILE`                         | Ed25519 secret keys (base64url)                                                                                                   |
+| `PII_ENC_KEY`, `PII_HMAC_KEY`                     | from `SECRETS_FILE`                         | 32-byte keys for member PII encryption and NID lookup                                                                             |
+| `DATABASE_URL_COOP`, `DATABASE_URL_W_<ID>`        | `pglite:.local/db/<name>`                   | `postgres://…`, `pglite:<dir>` or `pglite:memory`                                                                                 |
+| `DATABASE_URL`                                    | as above                                    | The database of a `MODE=witness` process                                                                                          |
+| `GENESIS_FILE` / `STAFF_FILE`                     | `.local/genesis.json` / `.local/staff.json` | Used only on an empty database                                                                                                    |
+| `BATCH_INTERVAL_MS`                               | `2000`                                      | How often waiting entries are sealed and sent to the witnesses                                                                    |
+| `GOSSIP_INTERVAL_MS`                              | `10000`                                     | How often witnesses compare checkpoints with each other                                                                           |
+| `INTENT_LIMIT_PER_KEY`                            | `120`                                       | Intents per signing key per minute. Raise only for load tests                                                                     |
+| `LOGIN_LIMIT_PER_IP`                              | `5`                                         | Login attempts per IP per minute. Raise only for tests on one machine                                                             |
+| `WEB_ROOT`                                        | `apps/web/dist` if built                    | Folder of the built staff app served at `/`; `off` serves only the API                                                            |
+| `PORTAL_ROOT`                                     | `apps/web/dist-portal` if built             | Folder of the built member portal and oversight app, served by every witness at `/portal/` and `/oversight/`; `off` disables both |
+| `SECURE_COOKIES`                                  | `true`                                      | Set `false` only for plain-HTTP local runs                                                                                        |
+| `LOG_LEVEL`                                       | `info`                                      | pino level, or `silent`. Cookies, auth and CSRF headers are always redacted                                                       |
 
 ## 4. Health
 

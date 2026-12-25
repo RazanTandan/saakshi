@@ -18,3 +18,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0012](0012-api-details-and-local-runtime.md)                     | API details and the local runtime                             | Accepted |
 | [0013](0013-staff-web-app.md)                                     | The staff web app                                             | Accepted |
 | [0014](0014-member-portal.md)                                     | The member portal                                             | Accepted |
+| [0015](0015-loans-oversight-and-governance.md)                    | Loans, the oversight app, vetoes and key governance           | Accepted |

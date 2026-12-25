@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml/badge.svg)](https://github.com/RazanTandan/saakshi/actions/workflows/ci.yml)
 
-> 🚧 **Status:** Milestones 1–6 done: Merkle log and checkpoints, deterministic rules engine, witness service, the sequencer API, the staff web app (English and Nepali, every entry signed in the browser), and the member portal, which verifies a member's balance in the browser from two witnesses, even with the coop's API stopped. Loans, the regulator dashboard and vetoes from the UI are next. Portfolio project with synthetic data only.
+> 🚧 **Status:** Milestones 1–7 done: Merkle log and checkpoints, deterministic rules engine, witness service, the sequencer API, the staff web app (English and Nepali, every entry signed in the browser), the member portal (verifies a member's balance in the browser from two witnesses, even with the coop's API stopped), and loans with related-party and exposure flags, the regulator's oversight app (served by the regulator's own witness, with vetoes) and staff key rotation by two governors. The evaluation harness and the free public deployment are next. Portfolio project with synthetic data only.
 
 ## The problem
 
@@ -29,7 +29,7 @@ Saakshi ("witness") records every transaction in an append-only **Merkle-tree lo
 ## Repository layout
 
 ```
-apps/       api (sequencer) · witness · web (staff app + member portal)
+apps/       api (sequencer) · witness · web (staff app, member portal, oversight app)
 packages/   tlog (Merkle log) · rules (deterministic ledger rules) · shared · config
 docs/       architecture decision records (ADRs), project brief
 ```
@@ -41,15 +41,17 @@ Requirements: **Node ≥ 24**, **pnpm 12.30.1** (`npm i -g pnpm@12.30.1`, or `co
 ```bash
 pnpm install
 pnpm check        # format + lint + typecheck + tests (what CI runs)
-pnpm test:e2e     # builds the apps; staff journeys and the member portal (coop API stopped) in a real browser
+pnpm test:e2e     # builds the apps; staff journeys, member portal (coop API stopped), flagged loan vetoed and approver rotated, in a real browser
 ```
 
 Run the whole network locally (API and 3 witnesses in one process, embedded databases, no Docker):
 
 ```bash
 pnpm setup:local                  # fresh keys, GENESIS and staff logins (gitignored)
-pnpm --filter @saakshi/web build  # staff app (served at /) and member portal (served by the witnesses)
-SECURE_COOKIES=false pnpm start   # staff: http://127.0.0.1:3000/ · member portal: http://127.0.0.1:3000/w/regulator/portal/ · API docs: /docs
+pnpm --filter @saakshi/web build  # staff app (served at /); member portal and oversight app (served by the witnesses)
+SECURE_COOKIES=false pnpm start   # staff: http://127.0.0.1:3000/ · API docs: /docs
+                                  # member portal: http://127.0.0.1:3000/w/regulator/portal/
+                                  # oversight (regulator, auditor, governors): http://127.0.0.1:3000/w/regulator/oversight/
 pnpm smoke                        # signs entries, waits for 2-of-3 cosignatures, verifies proofs
 ```
 
