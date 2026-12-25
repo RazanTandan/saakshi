@@ -502,7 +502,13 @@ export class Witness {
           );
         }
       }
-      const before = structuredClone(next);
+      // Accounts are resolved against the state before the entry, as the sequencer does. Read
+      // them first instead of cloning the whole state per entry (that cost grew with the log).
+      const rawSigned: unknown = (e as { signed?: unknown }).signed;
+      const touchedBefore =
+        typeof rawSigned === "object" && rawSigned !== null
+          ? accountsTouched(e as { signed: { kind: string; body: unknown } }, next)
+          : [];
       const r = applyEntry(next, e, { now: sealing(seq).timestamp });
       if (!r.ok) {
         return this.fail(
@@ -513,10 +519,9 @@ export class Witness {
           { seq, code: r.code },
         );
       }
-      const touched = new Set(
-        accountsTouched(e as { signed: { kind: string; body: unknown } }, before),
-      );
-      if (kind === "PROPOSE") for (const a of proposalAccounts(next, seq, before)) touched.add(a);
+      const touched = new Set(touchedBefore);
+      // A PROPOSE changes no effect or loan, so its accounts resolve the same after it.
+      if (kind === "PROPOSE") for (const a of proposalAccounts(next, seq, next)) touched.add(a);
       for (const accountRef of touched) accountIndex.push({ accountRef, seq });
       if (kind === "VETO" && typeof proposalSeq === "number") sequencedVetoes.push(proposalSeq);
     }
