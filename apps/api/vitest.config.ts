@@ -2,8 +2,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    // Integration tests boot 4 in-process Postgres databases (PGlite) each.
-    testTimeout: 30_000,
+    // Integration tests boot 4 in-process Postgres databases (PGlite) each. One boot takes about
+    // 10 s alone on the development machine but went past 30 s under coverage with the other test
+    // files running in parallel, so the limit is generous; a hang still fails.
+    testTimeout: 90_000,
+    hookTimeout: 90_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],

@@ -3,19 +3,24 @@
  *   MODE=cohosted   API + 3 witnesses in one process (the $0 public demo, ADR-0007)
  *   MODE=sequencer  API only; witnesses over HTTP (separated stack)
  *   MODE=witness    one witness (WITNESS_ID)
+ *   DEMO_MODE=true  with MODE=cohosted: the public demo (personas, nightly reset; ADR-0017)
  * Run: node apps/api/src/main.ts   (Node 24 runs the TypeScript sources directly)
  */
-import { ConfigurationError, start } from "./runtime.ts";
+import { ConfigurationError, serve } from "./runtime.ts";
 
 const env = process.env;
 try {
-  const running = await start(env);
   const port = Number(env["PORT"] ?? (env["MODE"] === "witness" ? 4100 : 3000));
-  const address = await running.app.listen({ port, host: env["HOST"] ?? "127.0.0.1" });
-  running.app.log.info({ address, mode: env["MODE"] ?? "cohosted" }, "saakshi started");
+  const served = await serve(env, { port, host: env["HOST"] ?? "127.0.0.1" }, (err) => {
+    // A demo reset that cannot start again: exit, so the host restarts the container.
+    console.error("saakshi: restart after demo reset failed:", err);
+    process.exit(1);
+  });
+  const log = served.current().app.log;
+  log.info({ address: served.address, mode: env["MODE"] ?? "cohosted" }, "saakshi started");
   const stop = (signal: string) => {
-    running.app.log.info({ signal }, "shutting down");
-    void running.close().then(() => process.exit(0));
+    served.current().app.log.info({ signal }, "shutting down");
+    void served.close().then(() => process.exit(0));
   };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);

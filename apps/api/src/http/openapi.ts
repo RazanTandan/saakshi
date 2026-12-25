@@ -4,7 +4,7 @@
  * the committed `openapi.json` matches (any API change shows up as a diff in review).
  */
 import { z } from "zod";
-import { zIntent, zLogin, zNewMember, zRelatedParty, zStaffKey } from "./schemas.ts";
+import { zDemoLogin, zIntent, zLogin, zNewMember, zRelatedParty, zStaffKey } from "./schemas.ts";
 
 type Auth = "public" | "session" | "session+csrf" | "signature";
 
@@ -58,6 +58,39 @@ const OPS: Op[] = [
     summary: "Network configuration and current policy",
     auth: "public",
     responses: { 200: "Configuration" },
+  },
+  // the public demo (DEMO_MODE only; otherwise 404 demo-only)
+  {
+    method: "get",
+    path: "/v1/demo",
+    tag: "demo",
+    summary: "Demo personas, the demo member cards' backup codes and the current demo log",
+    auth: "public",
+    responses: { 200: "Demo information", 404: "Not a demo server" },
+  },
+  {
+    method: "post",
+    path: "/v1/demo/login",
+    tag: "demo",
+    summary:
+      "Sign in as a demo persona: returns the persona's key file, and a session for coop staff",
+    auth: "public",
+    body: zDemoLogin,
+    responses: {
+      200: "Signed in",
+      404: "Not a demo server, or no such persona",
+      409: "The persona's key was replaced or revoked in today's demo",
+      429: "Rate limited (30/min per IP)",
+    },
+  },
+  {
+    method: "post",
+    path: "/v1/demo/reset",
+    tag: "demo",
+    summary:
+      "Wipe the four databases and start a new demo log (Authorization: Bearer DEMO_RESET_TOKEN)",
+    auth: "public",
+    responses: { 202: "Resetting", 401: "Wrong or missing token", 404: "Not a demo server" },
   },
   {
     method: "post",
@@ -351,6 +384,7 @@ export function openApiDocument(): Record<string, unknown> {
       { name: "ledger", description: "Signed entries, proposals, proofs" },
       { name: "members", description: "Member PII (off-log)" },
       { name: "ops", description: "Health and documentation" },
+      { name: "demo", description: "The public demo only (DEMO_MODE); see ADR-0017" },
     ],
     paths,
     components: {

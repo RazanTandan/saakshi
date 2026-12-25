@@ -281,6 +281,24 @@ describe("auth (step 4.4)", () => {
       code: "not-found",
     });
   });
+
+  it("refuses every demo route on a server that is not the demo (ADR-0017)", async () => {
+    const { app } = await setup();
+    for (const [method, url] of [
+      ["GET", "/v1/demo"],
+      ["POST", "/v1/demo/login"],
+      ["POST", "/v1/demo/reset"],
+    ] as const) {
+      const res = await app.inject({
+        method,
+        url,
+        headers: { authorization: "Bearer anything" },
+        ...(method === "POST" ? { payload: { persona: "teller1" } } : {}),
+      });
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ code: "demo-only" });
+    }
+  });
 });
 
 describe("intents (step 4.4)", () => {

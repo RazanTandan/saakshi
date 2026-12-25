@@ -23,6 +23,15 @@ import {
 } from "@saakshi/witness";
 import pg from "pg";
 import { hashPassword } from "./auth/password.ts";
+import {
+  demoNetwork,
+  newDemoGenesis,
+  storedGenesis,
+  wipeDatabase,
+  type DemoSettings,
+} from "./demo/network.ts";
+import { seedDemo } from "./demo/seed.ts";
+import { PEOPLE, WITNESSES, type WitnessName } from "./local-network.ts";
 import { MIGRATIONS_DIR as API_MIGRATIONS, schema, type Db } from "./db/index.ts";
 import { buildApi, LOG_REDACT } from "./http/app.ts";
 import { DrizzleMembersStore } from "./members-store.ts";
@@ -125,6 +134,56 @@ interface StaffSeed {
   branchId: string | null;
 }
 
+/** Not a valid PHC string, so verifyPassword always refuses it: demo staff sign in as personas. */
+const DEMO_NO_PASSWORD = "!demo-persona-sign-in-only";
+
+/** The coop personas as staff rows, with no usable password (ADR-0017). */
+async function seedDemoStaff(db: Db): Promise<void> {
+  const staff = new DrizzleStaffStore(db);
+  const existing = await db.select({ id: schema.staff.id }).from(schema.staff).limit(1);
+  if (existing.length > 0) return;
+  for (const p of PEOPLE.filter((x) => x.orgId === "COOP")) {
+    await staff.createStaff({
+      id: p.personId,
+      username: p.personId,
+      passwordHash: DEMO_NO_PASSWORD,
+      displayName: p.displayName,
+      role: p.role as StaffRole,
+      orgId: "COOP",
+      branchId: p.branchId ?? null,
+      personId: p.personId,
+    });
+  }
+}
+
+/** DEMO_MODE=true: the demo's secrets and public origin; null otherwise. */
+export function demoSettings(env: Env): DemoSettings | null {
+  if (env["DEMO_MODE"] !== "true") return null;
+  const resetToken = env["DEMO_RESET_TOKEN"];
+  if (resetToken === undefined || resetToken.length < 32) {
+    throw new ConfigurationError("DEMO_RESET_TOKEN must be at least 32 characters");
+  }
+  // Render sets RENDER_EXTERNAL_URL; PUBLIC_ORIGIN overrides it (and serves anywhere else).
+  const origin =
+    env["PUBLIC_ORIGIN"] ??
+    env["RENDER_EXTERNAL_URL"] ??
+    `http://127.0.0.1:${env["PORT"] ?? "3000"}`;
+  return {
+    seed: key32(env["DEMO_SEED"], "DEMO_SEED"),
+    resetToken,
+    origin: origin.replace(/\/+$/, ""),
+  };
+}
+
+const dbUrlFor = (env: Env, name: string): string =>
+  env[`DATABASE_URL_${name.toUpperCase()}`] ?? `pglite:.local/db/${name}`;
+
+/** The demo reset: empties the coop database first, then the witnesses' (see startWith). */
+export async function wipeDemoDatabases(env: Env): Promise<void> {
+  await wipeDatabase(dbUrlFor(env, "coop"));
+  for (const id of WITNESSES) await wipeDatabase(dbUrlFor(env, `w_${id}`));
+}
+
 async function seedStaff(db: Db, file: string): Promise<number> {
   const staff = new DrizzleStaffStore(db);
   const existing = await db.select({ id: schema.staff.id }).from(schema.staff).limit(1);
@@ -205,23 +264,64 @@ function webRootOption(env: Env): { webRoot?: string } {
  * Starts one process in the given mode. Does not listen; the caller does. If startup fails,
  * every database opened so far is closed before the error is rethrown.
  */
-export async function start(env: Env): Promise<Running> {
+export interface StartHooks {
+  /** DEMO_MODE: called after POST /v1/demo/reset has answered (serve() restarts the process). */
+  onDemoReset?: () => void;
+}
+
+export async function start(env: Env, hooks: StartHooks = {}): Promise<Running> {
   const closers: (() => Promise<void>)[] = [];
   try {
-    return await startWith(env, closers);
+    return await startWith(env, closers, hooks);
   } catch (err) {
     for (const c of closers.reverse()) await c().catch(() => undefined);
     throw err;
   }
 }
 
-async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Running> {
+async function startWith(
+  env: Env,
+  closers: (() => Promise<void>)[],
+  hooks: StartHooks,
+): Promise<Running> {
   const mode = env["MODE"] ?? "cohosted";
-  const network = loadNetworkConfig(env["NETWORK_CONFIG"] ?? "config/network.json");
   const secrets = loadSecrets(env);
-  const dbUrl = (name: string) =>
-    env[`DATABASE_URL_${name.toUpperCase()}`] ?? `pglite:.local/db/${name}`;
+  const dbUrl = (name: string) => dbUrlFor(env, name);
   const gossipMs = Number(env["GOSSIP_INTERVAL_MS"] ?? 10_000);
+  const demo = demoSettings(env);
+  if (demo !== null && mode !== "cohosted") {
+    throw new ConfigurationError("DEMO_MODE=true needs MODE=cohosted");
+  }
+
+  // The demo derives its network from the log's own GENESIS; otherwise it is a config file.
+  let network: NetworkConfig;
+  let genesis: Entry | undefined;
+  let coop: Connection<Db> | undefined;
+  let freshDemo = false;
+  if (demo !== null) {
+    coop = await connect<Db>(dbUrl("coop"), API_MIGRATIONS, schema);
+    closers.push(coop.close);
+    const sequencerKey = key32(secrets.sequencerSecretKey, "SEQUENCER_SECRET_KEY");
+    let g = await storedGenesis(coop.db);
+    if (g === null) {
+      // A fresh coop database is a fresh demo: no witness may keep an older log.
+      for (const id of WITNESSES) await wipeDatabase(dbUrl(`w_${id}`));
+      const witnessKeys = Object.fromEntries(
+        WITNESSES.map((id) => [
+          id,
+          key32(secrets.witnessSecretKeys?.[id], `WITNESS_SECRET_KEY_${id.toUpperCase()}`),
+        ]),
+      ) as Record<WitnessName, Uint8Array>;
+      g = newDemoGenesis(demo.seed, witnessKeys, new Date());
+      freshDemo = true;
+    }
+    genesis = g;
+    network = demoNetwork(g, sequencerKey, demo.origin);
+  } else {
+    network = loadNetworkConfig(env["NETWORK_CONFIG"] ?? "config/network.json");
+    const genesisFile = env["GENESIS_FILE"] ?? ".local/genesis.json";
+    if (existsSync(genesisFile)) genesis = readJson(genesisFile, "GENESIS") as Entry;
+  }
 
   if (mode === "witness") {
     const id = env["WITNESS_ID"];
@@ -264,27 +364,50 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
     clients = network.witnesses.map((w) => httpWitnessClient(w.id, w.url));
   }
 
-  const conn = await connect<Db>(dbUrl("coop"), API_MIGRATIONS, schema);
-  closers.push(conn.close);
-  const genesisFile = env["GENESIS_FILE"] ?? ".local/genesis.json";
+  if (coop === undefined) {
+    coop = await connect<Db>(dbUrl("coop"), API_MIGRATIONS, schema);
+    closers.push(coop.close);
+  }
+  const conn = coop;
   const sequencer = await Sequencer.open({
     network,
     secretKey: key32(secrets.sequencerSecretKey, "SEQUENCER_SECRET_KEY"),
     store: new DrizzleSequencerStore(conn.db),
     witnesses: clients,
-    ...(existsSync(genesisFile) ? { genesis: readJson(genesisFile, "GENESIS") as Entry } : {}),
+    ...(genesis === undefined ? {} : { genesis }),
   });
-  await seedStaff(conn.db, env["STAFF_FILE"] ?? ".local/staff.json");
+  if (demo !== null) await seedDemoStaff(conn.db);
+  else await seedStaff(conn.db, env["STAFF_FILE"] ?? ".local/staff.json");
 
   const pii: PiiKeys = {
     encKey: key32(secrets.piiEncKey, "PII_ENC_KEY"),
     hmacKey: key32(secrets.piiHmacKey, "PII_HMAC_KEY"),
   };
+  const members = new DrizzleMembersStore(conn.db);
+  if (freshDemo && demo !== null) {
+    await seedDemo({
+      sequencer,
+      logId: network.logId,
+      members,
+      pii,
+      seed: demo.seed,
+      clock: Date.now,
+    });
+  }
   const app = await buildApi({
     sequencer,
     staff: new DrizzleStaffStore(conn.db),
-    members: new DrizzleMembersStore(conn.db),
+    members,
     pii,
+    ...(demo === null
+      ? {}
+      : {
+          demo: {
+            seed: demo.seed,
+            resetToken: demo.resetToken,
+            onReset: hooks.onDemoReset ?? (() => undefined),
+          },
+        }),
     network,
     secureCookies: env["SECURE_COOKIES"] !== "false",
     corsOrigins: mode === "sequencer" ? network.witnesses.map((w) => new URL(w.url).origin) : [],
@@ -325,6 +448,59 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
       for (const w of witnesses) w.stopGossip();
       await app.close();
       for (const c of closers.reverse()) await c();
+    },
+  };
+}
+
+export interface Served {
+  /** The address the server listens on, e.g. http://127.0.0.1:3000. */
+  address: string;
+  current: () => Running;
+  /** The demo reset: close, wipe the four databases, start again on the same port. */
+  reset: () => Promise<void>;
+  close: () => Promise<void>;
+}
+
+/**
+ * Starts and listens. In DEMO_MODE, POST /v1/demo/reset restarts the whole runtime in this process
+ * on the same port with empty databases, which start a new demo log. If that restart fails,
+ * `onFatal` is called (main.ts exits, and the host restarts the container).
+ */
+export async function serve(
+  env: Env,
+  listen: { port: number; host: string },
+  onFatal: (err: unknown) => void = () => undefined,
+): Promise<Served> {
+  let resetting: Promise<void> | null = null;
+  const hooks: StartHooks = {
+    onDemoReset: () => {
+      reset().catch(onFatal);
+    },
+  };
+  let running = await start(env, hooks);
+  const address = await running.app.listen(listen);
+  const port = Number(new URL(address).port);
+  function reset(): Promise<void> {
+    resetting ??= (async () => {
+      try {
+        await running.close();
+        await wipeDemoDatabases(env);
+        running = await start(env, hooks);
+        await running.app.listen({ ...listen, port });
+        running.app.log.warn({ logId: running.sequencer?.state.logId }, "demo reset: new log");
+      } finally {
+        resetting = null;
+      }
+    })();
+    return resetting;
+  }
+  return {
+    address,
+    current: () => running,
+    reset,
+    close: async () => {
+      await resetting?.catch(() => undefined);
+      await running.close();
     },
   };
 }

@@ -50,3 +50,6 @@ export const zIntent = z.strictObject({
   signed: zSigned,
   sig: z.string().describe("base64url Ed25519 signature over 'saakshi/v1/entry\\n' + JCS(signed)"),
 });
+
+/** POST /v1/demo/login (DEMO_MODE only). */
+export const zDemoLogin = z.strictObject({ persona: z.string().min(1).max(40) });

@@ -22,6 +22,7 @@ import type { StaffRole, StaffRow, StaffStore } from "../staff-store.ts";
 import type { MembersStore } from "../members-store.ts";
 import { checkPiiKeys, type PiiKeys } from "../pii.ts";
 import { toJson } from "./json.ts";
+import { registerDemoRoutes, type DemoOptions } from "./demo.ts";
 import { registerLedgerRoutes } from "./ledger.ts";
 import { registerMemberRoutes } from "./members.ts";
 import { openApiDocument } from "./openapi.ts";
@@ -54,6 +55,8 @@ export interface ApiOptions {
   /** Member onboarding (PII). Both or neither. */
   members?: MembersStore;
   pii?: PiiKeys;
+  /** The public demo (DEMO_MODE): persona sign-in and the token-protected reset (ADR-0017). */
+  demo?: DemoOptions;
 }
 
 export interface AuthedStaff {
@@ -255,6 +258,24 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
 
   // --- auth -----------------------------------------------------------------
 
+  /** A new session for a staff member who has proved who they are; sets the cookie. */
+  async function startSession(req: FastifyRequest, reply: FastifyReply, staff: StaffRow) {
+    const token = base64urlnopad.encode(randomBytes(32));
+    const csrfToken = base64urlnopad.encode(randomBytes(32));
+    const now = clock();
+    await opts.staff.deleteExpiredSessions(new Date(now));
+    await opts.staff.createSession({
+      id: tokenHash(token),
+      staffId: staff.id,
+      csrfToken,
+      expiresAt: new Date(now + idleMs),
+      ip: req.ip,
+      userAgent: req.headers["user-agent"]?.slice(0, 200) ?? null,
+    });
+    setSessionCookie(reply, token, Math.floor(idleMs / 1000));
+    return { staff: staffView(staff), csrfToken };
+  }
+
   app.post("/v1/auth/login", async (req, reply) => {
     const parsed = zLogin.safeParse(req.body);
     if (!parsed.success) return problem(reply, 400, "validation", z.prettifyError(parsed.error));
@@ -270,20 +291,7 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     if (staff === null || !ok || staff.status !== "ACTIVE") {
       return problem(reply, 401, "unauthenticated", "Wrong username or password");
     }
-    const token = base64urlnopad.encode(randomBytes(32));
-    const csrfToken = base64urlnopad.encode(randomBytes(32));
-    const now = clock();
-    await opts.staff.deleteExpiredSessions(new Date(now));
-    await opts.staff.createSession({
-      id: tokenHash(token),
-      staffId: staff.id,
-      csrfToken,
-      expiresAt: new Date(now + idleMs),
-      ip: req.ip,
-      userAgent: req.headers["user-agent"]?.slice(0, 200) ?? null,
-    });
-    setSessionCookie(reply, token, Math.floor(idleMs / 1000));
-    return { staff: staffView(staff), csrfToken };
+    return startSession(req, reply, staff);
   });
 
   app.post("/v1/auth/logout", { preHandler: requireStaff() }, async (req, reply) => {
@@ -306,8 +314,17 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
     witnesses: opts.network.witnesses,
     sequencerPublicKey: opts.network.sequencerPublicKey,
     policy: toJson(seq.state.policy),
-    demoMode: false,
+    demoMode: opts.demo !== undefined,
   }));
+
+  registerDemoRoutes(app, {
+    demo: opts.demo,
+    sequencer: seq,
+    staff: opts.staff,
+    limiter: new RateLimiter(30, 60_000, clock),
+    limited,
+    startSession,
+  });
 
   // --- staff keys -----------------------------------------------------------
 

@@ -21,6 +21,10 @@
     {
       "name": "ops",
       "description": "Health and documentation"
+    },
+    {
+      "name": "demo",
+      "description": "The public demo only (DEMO_MODE); see ADR-0017"
     }
   ],
   "paths": {
@@ -135,6 +139,130 @@
         "responses": {
           "200": {
             "description": "Configuration"
+          }
+        }
+      }
+    },
+    "/v1/demo": {
+      "get": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Demo personas, the demo member cards' backup codes and the current demo log",
+        "description": "Demo personas, the demo member cards' backup codes and the current demo log. Public.",
+        "responses": {
+          "200": {
+            "description": "Demo information"
+          },
+          "404": {
+            "description": "Not a demo server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/demo/login": {
+      "post": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Sign in as a demo persona: returns the persona's key file, and a session for coop staff",
+        "description": "Sign in as a demo persona: returns the persona's key file, and a session for coop staff. Public.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "persona": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "persona"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in"
+          },
+          "404": {
+            "description": "Not a demo server, or no such persona",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The persona's key was replaced or revoked in today's demo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (30/min per IP)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/demo/reset": {
+      "post": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Wipe the four databases and start a new demo log (Authorization: Bearer DEMO_RESET_TOKEN)",
+        "description": "Wipe the four databases and start a new demo log (Authorization: Bearer DEMO_RESET_TOKEN). Public.",
+        "responses": {
+          "202": {
+            "description": "Resetting"
+          },
+          "401": {
+            "description": "Wrong or missing token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a demo server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
