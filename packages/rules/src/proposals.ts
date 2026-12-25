@@ -162,6 +162,24 @@ function applyInverse(state: State, effect: Effect): void {
 // ---------------------------------------------------------------------------
 // Approval requirements and timing (Spec 02 §5)
 
+/**
+ * The flags of a loan proposal (Spec 01 J6). Exported so a client can preview them with the same
+ * code the sequencer and the witnesses apply: RELATED_PARTY as declared; LARGE above the tier-1
+ * withdrawal limit; EXPOSURE_LIMIT when the borrower's outstanding plus this loan exceeds the limit.
+ */
+export function loanFlags(
+  policy: Policy,
+  loan: { amountPaisa: bigint; relatedParty: boolean },
+  outstandingPaisa: bigint,
+): Flag[] {
+  const flags: Flag[] = [];
+  if (loan.relatedParty) flags.push("RELATED_PARTY");
+  const largeAbove = must(policy.withdrawalTiers[1], "tier 1").maxPaisa;
+  if (largeAbove !== null && loan.amountPaisa > largeAbove) flags.push("LARGE");
+  if (outstandingPaisa + loan.amountPaisa > policy.exposureLimitPaisa) flags.push("EXPOSURE_LIMIT");
+  return flags;
+}
+
 function termsFor(state: State, action: Action): Terms {
   const policy = policyOf(state);
   switch (action.type) {
@@ -174,13 +192,8 @@ function termsFor(state: State, action: Action): Terms {
       return terms(tier.require, tier.timelockSec ?? 0, tier.vetoBy ?? []);
     }
     case "LOAN_DISBURSE": {
-      const flags: Flag[] = [];
-      if (action.relatedParty) flags.push("RELATED_PARTY");
-      const largeAbove = must(policy.withdrawalTiers[1], "tier 1").maxPaisa;
-      if (largeAbove !== null && action.amountPaisa > largeAbove) flags.push("LARGE");
       const outstanding = state.outstandingByBorrower.get(action.borrowerAccountRef) ?? 0n;
-      if (outstanding + action.amountPaisa > policy.exposureLimitPaisa)
-        flags.push("EXPOSURE_LIMIT");
+      const flags = loanFlags(policy, action, outstanding);
       if (flags.length === 0) return terms(policy.loan.require);
       return terms(
         [...policy.loan.require, ...policy.loan.flaggedExtra],

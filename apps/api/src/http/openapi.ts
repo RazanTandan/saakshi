@@ -72,7 +72,8 @@ const OPS: Op[] = [
     method: "get",
     path: "/v1/staff",
     tag: "auth",
-    summary: "Coop staff and their key status (MANAGER), for GOV_ADD_KEY / GOV_REVOKE_KEY",
+    summary:
+      "Coop staff and key status (MANAGER, BOARD): key governance, related-party declarations",
     auth: "session",
     responses: { 200: "Staff list" },
   },

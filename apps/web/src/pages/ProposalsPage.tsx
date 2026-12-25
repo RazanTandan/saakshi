@@ -56,15 +56,71 @@ function Flags({ flags }: { flags: string[] }) {
   );
 }
 
+type ActionJson = ProposalView["action"];
+
+function field(a: ActionJson, key: string): string | undefined {
+  const v = a[key];
+  return typeof v === "string" ? v : undefined;
+}
+
+/** The amount an action moves or records: a loan or withdrawal amount, or a cash count. */
+export const actionAmount = (a: ActionJson): string | undefined =>
+  field(a, "amountPaisa") ?? field(a, "countedPaisa");
+
+/** The member account an action concerns, if any. */
+export const actionAccount = (a: ActionJson): string | undefined =>
+  field(a, "accountRef") ?? field(a, "borrowerAccountRef") ?? field(a, "oldAccountRef");
+
 function ProposalSummary({ p }: { p: ProposalView }) {
   const { t } = useTranslation();
+  const amount = actionAmount(p.action);
+  const account = actionAccount(p.action);
+  const keyId = field(p.action, "keyId");
   return (
     <>
       <strong>{t(`proposals.action.${p.action.type}`)}</strong>{" "}
-      {p.action.amountPaisa !== undefined && <Money paisa={p.action.amountPaisa} />}{" "}
-      {p.action.accountRef !== undefined && <code>{shortRef(p.action.accountRef)}</code>}{" "}
-      <Flags flags={p.flags} />
+      {amount !== undefined && <Money paisa={amount} />}{" "}
+      {account !== undefined && <code>{shortRef(account)}</code>}{" "}
+      {keyId !== undefined && <code>{keyId}</code>} <Flags flags={p.flags} />
     </>
+  );
+}
+
+/** What the signers are agreeing to, beyond the summary line. */
+function ActionFacts({ a }: { a: ActionJson }) {
+  const { t } = useTranslation();
+  const rows: [string, string][] = [];
+  const add = (label: string, value: string | undefined) => {
+    if (value !== undefined) rows.push([label, value]);
+  };
+  switch (a.type) {
+    case "LOAN_DISBURSE":
+      add(t("loan.purpose"), t(`loan.purposes.${field(a, "purposeCode") ?? "OTHER"}`));
+      add(t("loan.relatedParty"), a["relatedParty"] === true ? t("common.yes") : t("common.no"));
+      add(t("loan.collateralHash"), field(a, "collateralDocHash")?.slice(0, 16));
+      break;
+    case "CASH_COUNT":
+      add(t("cashCount.branch"), field(a, "branchId"));
+      break;
+    case "GOV_ADD_KEY":
+      add(t("keys.person"), field(a, "personId"));
+      add(t("keys.role"), t(`role.${field(a, "role") ?? "TELLER"}`));
+      add(t("keys.publicKey"), field(a, "publicKey")?.slice(0, 16));
+      break;
+    case "GOV_REVOKE_KEY":
+      add(t("keys.reason"), t(`keys.reasons.${field(a, "reasonCode") ?? "OTHER"}`));
+      break;
+  }
+  if (rows.length === 0) return null;
+  return (
+    <dl className="facts">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -142,6 +198,7 @@ export function ProposalPage() {
   if (proposal.isPending) return <Loading />;
   if (proposal.error !== null) return <ErrorText error={proposal.error} />;
   const p = proposal.data;
+  const account = actionAccount(p.action);
   const live = p.state === "open" || p.state === "ready";
   const mayCancel = live && (me?.personId === p.proposerPerson || me?.role === "MANAGER");
   const ref = { proposalSeq: p.seq };
@@ -152,6 +209,7 @@ export function ProposalPage() {
       <p>
         <ProposalSummary p={p} />
       </p>
+      <ActionFacts a={p.action} />
       <dl className="facts">
         <dt>{t("proposals.status")}</dt>
         <dd data-testid="proposal-state">{t(`proposals.state.${p.state}`)}</dd>
@@ -169,9 +227,9 @@ export function ProposalPage() {
       {live && p.vetoBy.length > 0 && (
         <p className="banner banner-info">{t("proposals.vetoNotice")}</p>
       )}
-      {p.action.accountRef !== undefined && (
+      {account !== undefined && (
         <p>
-          <Link to={`/accounts/${p.action.accountRef}`}>{t("account.title")}</Link>
+          <Link to={`/accounts/${account}`}>{t("account.title")}</Link>
         </p>
       )}
       <IntentStatus state={intent.state} />

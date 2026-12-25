@@ -1,5 +1,5 @@
 /**
- * J2 deposit and J3–J5 withdrawal. Cash moves only after the entry is witnessed: the pay-out
+ * J2 deposit, J3–J5 withdrawal and J10 cash count. Cash moves only after the entry is witnessed: the pay-out
  * button stays disabled until the withdrawal is committed (Spec 01 J3).
  */
 import { useState, type SyntheticEvent } from "react";
@@ -33,7 +33,7 @@ function useCashForm() {
   };
 }
 
-function AmountField({
+export function AmountField({
   value,
   onChange,
   invalid,
@@ -247,6 +247,55 @@ export function WithdrawPage() {
           </button>
         </form>
       </NeedsSigner>
+    </main>
+  );
+}
+
+/**
+ * J10: the teller counts the vault and proposes the figure; a manager approves and executes.
+ * The rules compute the expected cash and record the variance, which the regulator dashboard
+ * shows. The teller is not shown the expected figure (a blind count).
+ */
+export function CashCountPage() {
+  const { t } = useTranslation();
+  const { me } = useSession();
+  const [text, setText] = useState("");
+  const [touched, setTouched] = useState(false);
+  const intent = useIntent();
+  const paisa = parseRupees(text, { allowZero: true });
+  const branchId = me?.branchId ?? null;
+
+  async function submit(e: SyntheticEvent) {
+    e.preventDefault();
+    setTouched(true);
+    if (paisa === null || branchId === null) return;
+    await intent.run("PROPOSE", {
+      action: { type: "CASH_COUNT", branchId, countedPaisa: paisa.toString() },
+    });
+  }
+
+  const done = intent.state.phase === "pending" || intent.state.phase === "done";
+  return (
+    <main className="page narrow">
+      <h1>{t("cashCount.title")}</h1>
+      <p>{t("cashCount.hint", { branch: branchId ?? "-" })}</p>
+      {done ? (
+        <>
+          <IntentStatus state={intent.state} />
+          {isCommitted(intent.state) && <p>{t("cashCount.proposed")}</p>}
+          <Link to="/proposals?status=open">{t("proposals.all")}</Link>
+        </>
+      ) : (
+        <NeedsSigner>
+          <form className="card" onSubmit={(e) => void submit(e)}>
+            <AmountField value={text} onChange={setText} invalid={touched && paisa === null} />
+            <IntentStatus state={intent.state} />
+            <button type="submit" className="primary" disabled={intent.busy || branchId === null}>
+              {t("cashCount.submit")}
+            </button>
+          </form>
+        </NeedsSigner>
+      )}
     </main>
   );
 }

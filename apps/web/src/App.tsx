@@ -5,9 +5,10 @@ import { I18nextProvider } from "react-i18next";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import type { EventFeed } from "./lib/intents.ts";
 import { AccountPage } from "./pages/AccountPage.tsx";
-import { DepositPage, WithdrawPage } from "./pages/CashPages.tsx";
+import { CashCountPage, DepositPage, WithdrawPage } from "./pages/CashPages.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { KeyPage } from "./pages/KeyPage.tsx";
+import { NewLoanPage } from "./pages/LoanPages.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { MemberPage, MembersPage } from "./pages/MembersPage.tsx";
 import { NewMemberPage } from "./pages/NewMemberPage.tsx";
@@ -89,6 +90,22 @@ function Shell() {
           element={
             <Fresh>
               <WithdrawPage />
+            </Fresh>
+          }
+        />
+        <Route
+          path="loans/new"
+          element={
+            <Fresh>
+              <NewLoanPage />
+            </Fresh>
+          }
+        />
+        <Route
+          path="cash-count"
+          element={
+            <Fresh>
+              <CashCountPage />
             </Fresh>
           }
         />

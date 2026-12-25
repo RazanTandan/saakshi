@@ -1,10 +1,112 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
-import type { MemberDetail, MemberSummary } from "../lib/types.ts";
+import type { MemberDetail, MemberSummary, StaffListItem } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
-import { ErrorText, Field, Loading, shortRef } from "../ui/common.tsx";
+import { DateTime, ErrorText, Field, Loading, shortRef } from "../ui/common.tsx";
+
+export const RELATIONSHIPS = [
+  "SELF",
+  "SPOUSE",
+  "PARENT",
+  "CHILD",
+  "SIBLING",
+  "BUSINESS_PARTNER",
+  "OTHER",
+] as const;
+
+/**
+ * Declared links between a member and an insider (Spec 05). They stay off the log; a loan to
+ * this member is proposed with RELATED_PARTY set and the hash of this record.
+ */
+function RelatedParties({ member }: { member: MemberDetail }) {
+  const { t } = useTranslation();
+  const { api, me } = useSession();
+  const queryClient = useQueryClient();
+  const may = me?.role === "MANAGER" || me?.role === "BOARD";
+  const staff = useQuery({
+    queryKey: ["staff"],
+    queryFn: () => api.get<{ items: StaffListItem[] }>("/v1/staff"),
+    enabled: may,
+  });
+  const [insider, setInsider] = useState("");
+  const [relationship, setRelationship] = useState<string>("SPOUSE");
+  const declare = useMutation({
+    mutationFn: () =>
+      api.post(`/v1/members/${encodeURIComponent(member.id)}/related-parties`, {
+        insiderStaffId: insider,
+        relationship,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["member", member.id] }),
+  });
+  const nameOf = (id: string) => staff.data?.items.find((s) => s.id === id)?.displayName ?? id;
+
+  function submit(e: SyntheticEvent) {
+    e.preventDefault();
+    if (insider !== "") declare.mutate();
+  }
+
+  return (
+    <section aria-labelledby="rp-title">
+      <h2 id="rp-title">{t("members.relatedParties")}</h2>
+      {member.relatedParties.length === 0 ? (
+        <p className="muted">{t("members.none")}</p>
+      ) : (
+        <ul data-testid="related-parties">
+          {member.relatedParties.map((r) => (
+            <li key={`${r.insiderStaffId}-${r.relationship}`}>
+              {nameOf(r.insiderStaffId)} · {t(`related.relationship.${r.relationship}`)}{" "}
+              <span className="small muted">
+                <DateTime value={r.declaredAt} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {may && (
+        <form className="card" onSubmit={submit}>
+          <h3>{t("related.declare")}</h3>
+          <Field label={t("related.insider")}>
+            <select
+              name="insider"
+              value={insider}
+              onChange={(e) => {
+                setInsider(e.target.value);
+              }}
+            >
+              <option value="">—</option>
+              {staff.data?.items.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.displayName} ({t(`role.${s.role}`)})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("related.relationshipLabel")}>
+            <select
+              name="relationship"
+              value={relationship}
+              onChange={(e) => {
+                setRelationship(e.target.value);
+              }}
+            >
+              {RELATIONSHIPS.map((r) => (
+                <option key={r} value={r}>
+                  {t(`related.relationship.${r}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <ErrorText error={declare.error} />
+          <button type="submit" disabled={insider === "" || declare.isPending}>
+            {t("related.submit")}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
 
 export function MembersPage() {
   const { t } = useTranslation();
@@ -61,7 +163,8 @@ export function MembersPage() {
 
 export function MemberPage() {
   const { t } = useTranslation();
-  const { api } = useSession();
+  const { api, me } = useSession();
+  const lends = me?.role === "MANAGER" || me?.role === "BOARD";
   const { id = "" } = useParams();
   const member = useQuery({
     queryKey: ["member", id],
@@ -86,8 +189,6 @@ export function MemberPage() {
         <dd>
           <code>{shortRef(m.accountRef)}</code>
         </dd>
-        <dt>{t("members.relatedParties")}</dt>
-        <dd>{m.relatedParties.length === 0 ? t("members.none") : m.relatedParties.length}</dd>
       </dl>
       {m.status === "OPEN" ? (
         <div className="row">
@@ -100,10 +201,16 @@ export function MemberPage() {
           <Link className="button" to={`/withdraw?account=${m.accountRef}`}>
             {t("nav.withdraw")}
           </Link>
+          {lends && (
+            <Link className="button" to={`/loans/new?member=${m.id}`}>
+              {t("loan.title")}
+            </Link>
+          )}
         </div>
       ) : (
         <p className="banner banner-info">{t("account.notFound")}</p>
       )}
+      <RelatedParties member={m} />
     </main>
   );
 }

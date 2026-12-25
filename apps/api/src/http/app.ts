@@ -311,8 +311,8 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
 
   // --- staff keys -----------------------------------------------------------
 
-  /** Coop staff and their key status: what a MANAGER needs to propose GOV_ADD/REVOKE_KEY. */
-  app.get("/v1/staff", { preHandler: requireStaff(["MANAGER"]) }, async () => ({
+  /** Coop staff and key status: for GOV_ADD/REVOKE_KEY (MANAGER) and related parties (BOARD). */
+  app.get("/v1/staff", { preHandler: requireStaff(["MANAGER", "BOARD"]) }, async () => ({
     items: (await opts.staff.listStaff())
       .filter((s) => s.status === "ACTIVE")
       .map((s) => ({ ...staffView(s), username: s.username })),

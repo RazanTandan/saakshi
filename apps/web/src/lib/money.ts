@@ -45,13 +45,15 @@ export const MAX_PAISA_EXCLUSIVE = 10n ** 18n;
 
 /**
  * Parses what a teller types ("25000", "1,00,000.50", "२५०००") into paisa. Returns null for
- * anything that is not a positive amount with at most two decimals, within the ledger's limit,
+ * anything that is not a positive amount (or zero, with `allowZero`: a cash count may find an
+ * empty vault) with at most two decimals, within the ledger's limit,
  * so the caller can show a validation message instead of guessing.
  */
-export function parseRupees(input: string): bigint | null {
+export function parseRupees(input: string, opts: { allowZero?: boolean } = {}): bigint | null {
   const text = fromDevanagariDigits(input.trim()).replaceAll(",", "");
   const m = /^(\d{1,16})(?:\.(\d{1,2}))?$/.exec(text);
   if (m === null) return null;
   const paisa = BigInt(m[1] ?? "0") * 100n + BigInt((m[2] ?? "").padEnd(2, "0"));
-  return paisa > 0n && paisa < MAX_PAISA_EXCLUSIVE ? paisa : null;
+  const min = opts.allowZero === true ? 0n : 1n;
+  return paisa >= min && paisa < MAX_PAISA_EXCLUSIVE ? paisa : null;
 }

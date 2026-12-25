@@ -406,3 +406,16 @@ td {
     display: none;
   }
 }
+.facts > div {
+  display: contents;
+}
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.loans {
+  list-style: none;
+  padding: 0;
+}

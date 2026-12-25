@@ -15,6 +15,11 @@ export interface Staff {
   publicKey: string | null;
 }
 
+/** GET /v1/staff (MANAGER, BOARD). */
+export interface StaffListItem extends Staff {
+  username: string;
+}
+
 export interface TierPolicy {
   maxPaisa: string | null;
   require: { role: string; count: number }[];
@@ -26,7 +31,8 @@ export interface NetworkInfo {
   quorum: number;
   witnesses: { id: string; url: string; publicKey: string }[];
   sequencerPublicKey: string;
-  policy: { withdrawalTiers: TierPolicy[] };
+  /** The full policy as JSON (money as strings); parse with `zPolicy` for the rules' helpers. */
+  policy: { withdrawalTiers: TierPolicy[] } & Record<string, unknown>;
   demoMode: boolean;
 }
 
@@ -56,8 +62,17 @@ export interface EntryView {
   };
 }
 
+export interface LoanView {
+  loanId: string;
+  borrower: string;
+  principal: string;
+  outstanding: string;
+  disbursedSeq: number;
+}
+
 export interface AccountView {
   accountRef: string;
+  loans: LoanView[];
   status: "OPEN" | "CLOSED";
   balancePaisa: string;
   availablePaisa: string;
@@ -103,7 +118,13 @@ export interface MemberDetail extends MemberSummary {
   dob: string | null;
   kycDocHash: string;
   createdAt: string;
-  relatedParties: Record<string, unknown>[];
+  relatedParties: RelatedParty[];
+}
+
+export interface RelatedParty {
+  insiderStaffId: string;
+  relationship: string;
+  declaredAt: string;
 }
 
 export interface NewMemberReply {

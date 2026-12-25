@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { base64urlnopad } from "@scure/base";
-import { DEFAULT_POLICY } from "@saakshi/shared";
-import { available } from "../src/index.ts";
+import { DEFAULT_POLICY, zPolicy } from "@saakshi/shared";
+import { available, loanFlags } from "../src/index.ts";
 import { acct, HASH, Ledger, npr, person, ulid } from "./harness.ts";
 
 let loanCounter = 100;
@@ -55,6 +55,13 @@ describe("LOAN_DISBURSE flags and exposure (step 2.6)", () => {
     );
     expect((proposal?.eta ?? 0) - (proposal?.proposedAt ?? 0)).toBe(flagged ? 86_400_000 : 0);
     expect(proposal?.vetoBy).toEqual(flagged ? ["REGULATOR", "AUDITOR"] : []);
+    // The exported preview (used by the staff app) agrees with what the ledger recorded.
+    const preview = loanFlags(
+      zPolicy.parse(DEFAULT_POLICY),
+      { amountPaisa: BigInt(npr(rupees)), relatedParty: related },
+      BigInt(npr(existing)),
+    );
+    expect(preview).toEqual(expectedFlags);
   });
 
   it("flagged loan: 2 board + auditor, time-lock, then disbursed", () => {

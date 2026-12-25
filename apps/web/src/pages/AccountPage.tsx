@@ -5,6 +5,7 @@ import { ApiError } from "../lib/api.ts";
 import type { AccountView, EntryView } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
 import { DateTime, ErrorText, Loading, Money, shortRef } from "../ui/common.tsx";
+import { LoanRow } from "./LoanPages.tsx";
 
 function entryAmount(e: EntryView): string | null {
   const body = e.entry.signed.body;
@@ -57,7 +58,8 @@ export function EntryTable({ entries }: { entries: EntryView[] }) {
 
 export function AccountPage() {
   const { t } = useTranslation();
-  const { api } = useSession();
+  const { api, me } = useSession();
+  const canRepay = me?.role === "TELLER" || me?.role === "MANAGER";
   const { ref = "" } = useParams();
   const account = useQuery({
     queryKey: ["account", ref],
@@ -113,6 +115,16 @@ export function AccountPage() {
           {t("nav.withdraw")}
         </Link>
       </div>
+      {a.loans.length > 0 && (
+        <>
+          <h2>{t("loan.loans")}</h2>
+          <ul className="loans">
+            {a.loans.map((l) => (
+              <LoanRow key={l.loanId} loan={l} canRepay={canRepay} />
+            ))}
+          </ul>
+        </>
+      )}
       <h2>{t("account.recent")}</h2>
       <EntryTable entries={a.recentEntries} />
     </main>

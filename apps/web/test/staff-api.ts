@@ -44,20 +44,28 @@ export class StaffApi {
 }
 
 export interface Member {
+  id: string;
+  memberNo: string;
   accountRef: string;
   qrPayload: string;
   fallbackCode: string;
 }
 
 /** Registers a member, opens the account (teller proposes, manager approves, executes). */
-export async function openMember(teller: StaffApi, manager: StaffApi): Promise<Member> {
+export async function openMember(
+  teller: StaffApi,
+  manager: StaffApi,
+  fullName = "Portal Test Member",
+): Promise<Member> {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
   const member = await teller.api.post<{
+    memberId: string;
+    memberNo: string;
     accountRef: string;
     kycDocHash: string;
     card: { qrPayload: string; fallbackCode: string };
   }>("/v1/members", {
-    fullName: "Portal Test Member",
+    fullName,
     nid: randomNid(),
     kyc: { mime: "image/png", dataBase64: btoa(String.fromCharCode(...png)) },
   });
@@ -66,5 +74,10 @@ export async function openMember(teller: StaffApi, manager: StaffApi): Promise<M
   });
   await manager.sign("APPROVE", { proposalSeq: p });
   await teller.sign("EXECUTE", { proposalSeq: p });
-  return { accountRef: member.accountRef, ...member.card };
+  return {
+    id: member.memberId,
+    memberNo: member.memberNo,
+    accountRef: member.accountRef,
+    ...member.card,
+  };
 }
