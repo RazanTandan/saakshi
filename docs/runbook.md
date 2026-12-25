@@ -94,3 +94,10 @@ Measured on a Windows 11 laptop, Node 24.12, co-hosted mode, all four databases 
 - A restart with 35 sealed but uncommitted entries recovered and committed them.
 - Memory: process RSS about 1.0 GB at boot and after the load test. **Almost all of it is the four embedded PGlite (WASM Postgres) instances.** Measured separately, Node alone is about 50 MB, and 1, 2, 3 and 4 PGlite instances take it to about 316, 542, 752 and 996 MB. Saakshi's own share was not measured directly.
 - **Not measured:** the hosted configuration (co-hosted process with Neon Postgres and no embedded database), which has to fit Render's 512 MB free instance. That is checked when the demo is deployed (M9).
+
+## 7. The evaluation harness (milestone 8)
+
+`pnpm eval` (full, about an hour) and `pnpm eval --quick` (a few minutes) are described in [ADR-0016](adr/0016-evaluation-harness.md); results are in [eval/results.md](../eval/results.md). Its performance half runs the co-hosted server with the four databases in a separate process behind the Postgres protocol, as a stand-in for external Postgres, so the server's own memory can be measured. A quick run measured 334 MB at 2,906 entries; the first full run measured 2.75 GB at 154,301 entries. Its boot time grows with the log, about 5 ms per entry with three co-hosted witnesses (764 s at 154,301 entries). **For the demo, keep the nightly reset**, so the log stays small.
+
+- Before the browser timing, build the portal (`pnpm --filter @saakshi/web build`); otherwise that row says "not measured".
+- The harness uses Microsoft Edge locally, or Playwright's Chromium with `E2E_BROWSER=chromium`.
