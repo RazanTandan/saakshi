@@ -160,6 +160,11 @@ export class Witness {
     return this.opts.witnessId;
   }
 
+  /** The public network configuration this witness runs with. */
+  get network(): NetworkConfig {
+    return this.opts.network;
+  }
+
   get size(): number {
     return this.tree.size;
   }

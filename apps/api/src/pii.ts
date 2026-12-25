@@ -6,7 +6,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { base64urlnopad } from "@scure/base";
+import { accountRefFromSecret, cardCodes } from "@saakshi/shared";
 
 export interface PiiKeys {
   /** 32 bytes, AES-256-GCM. */
@@ -55,32 +55,6 @@ export function nidHmac(keys: PiiKeys, nid: string): Uint8Array {
 // ---------------------------------------------------------------------------
 // Member card
 
-const CARD_DOMAIN = new TextEncoder().encode("saakshi/v1/account\n");
-const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-export function accountRefFromSecret(secret: Uint8Array): string {
-  const input = new Uint8Array(CARD_DOMAIN.length + secret.length);
-  input.set(CARD_DOMAIN);
-  input.set(secret, CARD_DOMAIN.length);
-  return base64urlnopad.encode(sha256(input));
-}
-
-function crockford(bytes: Uint8Array): string {
-  let bits = 0;
-  let value = 0;
-  let out = "";
-  for (const b of bytes) {
-    value = (value << 8) | b;
-    bits += 8;
-    while (bits >= 5) {
-      out += CROCKFORD[(value >>> (bits - 5)) & 31] ?? "";
-      bits -= 5;
-    }
-  }
-  if (bits > 0) out += CROCKFORD[(value << (5 - bits)) & 31] ?? "";
-  return out;
-}
-
 export interface Card {
   accountRef: string;
   qrPayload: string;
@@ -92,8 +66,7 @@ export function newCard(): Card {
   const secret = new Uint8Array(randomBytes(16));
   return {
     accountRef: accountRefFromSecret(secret),
-    qrPayload: `saakshi:card:v1:${base64urlnopad.encode(secret)}`,
-    fallbackCode: (crockford(secret).match(/.{1,4}/g) ?? []).join("-"),
+    ...cardCodes(secret),
   };
 }
 

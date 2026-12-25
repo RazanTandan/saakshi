@@ -5,8 +5,8 @@ import { base64, base64urlnopad } from "@scure/base";
 import { hashPassword } from "../src/auth/password.ts";
 import { buildApi, LOG_REDACT } from "../src/http/app.ts";
 import { DrizzleMembersStore } from "../src/members-store.ts";
+import { accountRefFromSecret } from "@saakshi/shared";
 import {
-  accountRefFromSecret,
   checkPiiKeys,
   decrypt,
   encrypt,

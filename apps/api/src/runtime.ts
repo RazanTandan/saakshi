@@ -184,6 +184,15 @@ async function fetchJson(url: string): Promise<unknown> {
  * The built web app: WEB_ROOT, else apps/web/dist when it has been built. WEB_ROOT=off serves
  * no app (API only).
  */
+/** PORTAL_ROOT, or "off", else apps/web/dist-portal when it has been built. */
+function portalRootOption(env: Env): { portalRoot?: string } {
+  const configured = env["PORTAL_ROOT"];
+  if (configured === "off") return {};
+  if (configured !== undefined) return { portalRoot: resolve(configured) };
+  const built = fileURLToPath(new URL("../../web/dist-portal", import.meta.url));
+  return existsSync(join(built, "portal.html")) ? { portalRoot: built } : {};
+}
+
 function webRootOption(env: Env): { webRoot?: string } {
   const configured = env["WEB_ROOT"];
   if (configured === "off") return {};
@@ -224,7 +233,11 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
       env["DATABASE_URL"] ?? dbUrl(`w_${id}`),
       closers,
     );
-    const app = await buildWitnessApp(witness, loggerOptions(env) as boolean);
+    const app = await buildWitnessApp(
+      witness,
+      loggerOptions(env) as boolean,
+      portalRootOption(env),
+    );
     witness.startGossip(gossipMs, (url) => fetchJson(`${url}/v1/checkpoint`));
     return {
       app,
@@ -288,8 +301,15 @@ async function startWith(env: Env, closers: (() => Promise<void>)[]): Promise<Ru
   if (mode === "cohosted") {
     // Each witness keeps its own key and database; they only share the process (ADR-0007).
     const byUrl = new Map(network.witnesses.map((w, i) => [w.url, witnesses[i]]));
+    // The portal reaches the other witnesses on the same host, wherever it is served.
+    const publicUrls = Object.fromEntries(network.witnesses.map((w) => [w.id, `/w/${w.id}`]));
     for (const w of witnesses) {
-      await app.register(witnessPlugin, { witness: w, prefix: `/w/${w.id}` });
+      await app.register(witnessPlugin, {
+        witness: w,
+        prefix: `/w/${w.id}`,
+        publicUrls,
+        ...portalRootOption(env),
+      });
       w.startGossip(gossipMs, async (url) => byUrl.get(url)?.latestCheckpoint()?.json ?? null);
     }
   }

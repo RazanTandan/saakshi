@@ -36,6 +36,15 @@ function writeNetwork(net: ReturnType<typeof generateLocalNetwork>): { dir: stri
   return { dir, env };
 }
 
+/** A stand-in for apps/web/dist-portal. */
+function portalDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "saakshi-portal-"));
+  dirs.push(dir);
+  mkdirSync(join(dir, "assets"));
+  writeFileSync(join(dir, "portal.html"), "<!doctype html><title>portal</title>");
+  return dir;
+}
+
 async function until(check: () => Promise<boolean>, what: string): Promise<void> {
   for (let i = 0; i < 200; i++) {
     if (await check()) return;
@@ -93,10 +102,16 @@ describe("runtime", () => {
 
   it("sequencer and witness modes talk over HTTP", async () => {
     const base = 41_000 + Math.floor(Math.random() * 2000);
-    const net = generateLocalNetwork({ mode: "compose", origin: "http://localhost:3000" });
-    const config = net.files["config/network.json"] as { witnesses: { id: string; url: string }[] };
-    config.witnesses.forEach((w, i) => (w.url = `http://127.0.0.1:${String(base + i)}`));
+    const witnessUrls = Object.fromEntries(
+      WITNESSES.map((id, i) => [id, `http://127.0.0.1:${String(base + i)}`]),
+    );
+    const net = generateLocalNetwork({
+      mode: "compose",
+      origin: "http://localhost:3000",
+      witnessUrls,
+    });
     const { env } = writeNetwork(net);
+    env["PORTAL_ROOT"] = portalDir();
 
     for (const [i, id] of WITNESSES.entries()) {
       const w = await start({
@@ -116,6 +131,40 @@ describe("runtime", () => {
     );
     const res = await fetch(`http://127.0.0.1:${String(base)}/v1/checkpoint`);
     expect(res.status).toBe(200);
+    // A standalone witness serves the portal at /portal/, allowed to reach every witness.
+    const page = await fetch(`http://127.0.0.1:${String(base)}/portal/`);
+    expect(page.status).toBe(200);
+    const csp = page.headers.get("content-security-policy") ?? "";
+    for (const url of Object.values(witnessUrls)) expect(csp).toContain(url);
+    const cfg = (await (await fetch(`http://127.0.0.1:${String(base + 1)}/v1/network`)).json()) as {
+      self: string;
+      witnesses: { url: string }[];
+    };
+    expect(cfg.self).toBe("auditor");
+    expect(cfg.witnesses.map((w) => w.url)).toEqual(Object.values(witnessUrls));
+  });
+
+  it("cohosted: every witness serves the portal, with relative witness URLs", async () => {
+    const { env } = writeNetwork(
+      generateLocalNetwork({ mode: "cohosted", origin: "http://x.test" }),
+    );
+    const r = await start({
+      ...env,
+      DATABASE_URL_COOP: "pglite:memory",
+      PORTAL_ROOT: portalDir(),
+      WEB_ROOT: "off",
+    });
+    running.push(r);
+    for (const id of WITNESSES) {
+      expect((await r.app.inject({ url: `/w/${id}/portal/` })).statusCode).toBe(200);
+    }
+    const cfg = (await r.app.inject({ url: "/w/regulator/v1/network" })).json<{
+      witnesses: { url: string }[];
+    }>();
+    expect(cfg.witnesses.map((w) => w.url)).toEqual(WITNESSES.map((id) => `/w/${id}`));
+    const off = await start({ ...env, DATABASE_URL_COOP: "pglite:memory", PORTAL_ROOT: "off" });
+    running.push(off);
+    expect((await off.app.inject({ url: "/w/regulator/portal/" })).statusCode).toBe(404);
   });
 
   it("refuses bad configuration with a ConfigurationError", async () => {

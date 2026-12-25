@@ -14,6 +14,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@fastify/static": "11.0.0",
     "@noble/curves": "2.5.2",
     "@noble/hashes": "2.5.1",
     "@saakshi/config": "workspace:*",

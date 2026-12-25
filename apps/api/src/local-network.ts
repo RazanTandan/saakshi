@@ -23,6 +23,8 @@ export function generateLocalNetwork(opts: {
   mode: "cohosted" | "compose";
   origin: string;
   now?: Date;
+  /** Explicit witness URLs by id, e.g. separate ports on one machine (tests). */
+  witnessUrls?: Partial<Record<(typeof WITNESSES)[number], string>>;
 }): LocalNetwork {
   const { mode, origin } = opts;
   const now = opts.now ?? new Date();
@@ -119,7 +121,9 @@ export function generateLocalNetwork(opts: {
     witnesses: WITNESSES.map((id) => ({
       id,
       publicKey: b64u(ed25519.getPublicKey(witnessSk[id])),
-      url: mode === "compose" ? `http://witness-${id}:4100` : `${origin}/w/${id}`,
+      url:
+        opts.witnessUrls?.[id] ??
+        (mode === "compose" ? `http://witness-${id}:4100` : `${origin}/w/${id}`),
     })),
     genesisHash: bytesToHex(sha256(entryLeafData(genesis))),
   });

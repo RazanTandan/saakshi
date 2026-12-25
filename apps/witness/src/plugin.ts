@@ -4,10 +4,19 @@
  */
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
 import { b64, signedCheckpointToJson } from "@saakshi/tlog";
+import { registerPortal } from "./portal.ts";
 import type { Reply, Witness } from "./witness.ts";
 
 export interface WitnessPluginOptions {
   witness: Witness;
+  /**
+   * Witness URLs as the member portal should reach them, by id. The co-hosted demo passes
+   * relative paths (`/w/auditor`) so the portal works on whatever host and port it is served.
+   * Defaults to the URLs in the network config.
+   */
+  publicUrls?: Readonly<Record<string, string>>;
+  /** Folder of the built member portal (apps/web/dist-portal), served at `/portal/`. */
+  portalRoot?: string;
 }
 
 const MAX_PAGE = 500;
@@ -37,8 +46,19 @@ function toJson(value: unknown): unknown {
 
 export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
   app: FastifyInstance,
-  { witness },
+  { witness, publicUrls, portalRoot },
 ) => {
+  const urlOf = (w: { id: string; url: string }) => publicUrls?.[w.id] ?? w.url;
+
+  // Reads are public and carry no credentials, so any origin may read them: a portal served
+  // by one witness cross-checks the others (Spec 03 §10). Writes stay same-origin.
+  app.addHook("onSend", async (req, reply) => {
+    if (req.method === "GET") reply.header("access-control-allow-origin", "*");
+  });
+  if (portalRoot !== undefined) {
+    await registerPortal(app, portalRoot, witness.network.witnesses.map(urlOf));
+  }
+
   // --- writes -------------------------------------------------------------
   app.post("/v1/checkpoints", async (req, reply) => send(reply, await witness.submit(req.body)));
   app.post("/v1/vetoes", async (req, reply) => send(reply, await witness.submitVeto(req.body)));
@@ -59,6 +79,23 @@ export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
 
   // --- reads --------------------------------------------------------------
   app.get("/v1/state", async () => witness.getState());
+
+  /** What the member portal pins: the keys and URLs this witness itself runs with. */
+  app.get("/v1/network", async () => {
+    const n = witness.network;
+    return {
+      logId: n.logId,
+      sequencerPublicKey: n.sequencerPublicKey,
+      quorum: n.quorum,
+      witnesses: n.witnesses.map((w) => ({
+        id: w.id,
+        publicKey: w.publicKey,
+        url: urlOf(w),
+      })),
+      self: witness.id,
+      proposalTtlSec: witness.rules.policy?.proposalTtlSec ?? null,
+    };
+  });
 
   app.get("/v1/checkpoint", async (_req, reply) => {
     const latest = witness.latestCheckpoint();
