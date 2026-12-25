@@ -40,6 +40,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     GOSSIP_INTERVAL_MS: "3600000",
     SECURE_COOKIES: "false",
     WEB_ROOT: "off",
+    PORTAL_ROOT: "off",
     INTENT_LIMIT_PER_KEY: "10000",
     LOGIN_LIMIT_PER_IP: "10000",
   };

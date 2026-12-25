@@ -2,29 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet } from "react-router";
 import { OfflineError } from "../lib/api.ts";
-import { saveLocale } from "../i18n/index.ts";
+import { LanguageSwitch } from "./format.tsx";
 import type { Health, StaffRole } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
-
-export function LanguageSwitch() {
-  const { t, i18n } = useTranslation();
-  const next = i18n.language === "ne" ? "en" : "ne";
-  return (
-    <button
-      type="button"
-      className="link-button"
-      lang={next}
-      aria-label={`${t("common.language")}: ${t("common.otherLanguage")}`}
-      onClick={() => {
-        saveLocale(next);
-        void i18n.changeLanguage(next);
-        document.documentElement.lang = next;
-      }}
-    >
-      {t("common.otherLanguage")}
-    </button>
-  );
-}
 
 const NAV: { to: string; key: string; roles: StaffRole[] }[] = [
   { to: "/", key: "nav.home", roles: ["TELLER", "MANAGER", "BOARD"] },

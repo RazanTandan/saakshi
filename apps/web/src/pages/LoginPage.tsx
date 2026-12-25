@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api.ts";
 import { useSession } from "../session.tsx";
 import { ErrorText, Field } from "../ui/common.tsx";
-import { LanguageSwitch } from "../ui/Layout.tsx";
+import { LanguageSwitch } from "../ui/format.tsx";
 
 export function LoginPage() {
   const { t } = useTranslation();
