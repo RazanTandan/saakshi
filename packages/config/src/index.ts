@@ -29,6 +29,11 @@ export const zNetworkConfig = z
       .array(z.strictObject({ id: zId, publicKey: zPublicKey, url: z.url() }))
       .min(1)
       .max(10),
+    /**
+     * Where browsers reach the sequencer's public API (the oversight app submits signed
+     * entries there). Optional: only witnesses that serve the oversight app need it.
+     */
+    sequencerUrl: z.url().optional(),
     /** SHA-256 (hex) of the GENESIS entry's leaf data: pins the exact genesis. */
     genesisHash: z.string().regex(/^[0-9a-f]{64}$/),
   })

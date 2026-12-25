@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_POLICY } from "@saakshi/shared";
 import { generateLocalNetwork, WITNESSES } from "../src/local-network.ts";
 import { ConfigurationError, loadSecrets, start, type Env, type Running } from "../src/runtime.ts";
 
@@ -56,6 +57,33 @@ async function until(check: () => Promise<boolean>, what: string): Promise<void>
 async function ready(r: Running): Promise<Record<string, unknown>> {
   return (await r.app.inject({ url: "/v1/health/ready" })).json<Record<string, unknown>>();
 }
+
+describe("generateLocalNetwork", () => {
+  it("defaults the sequencer URL to the origin and the policy to DEFAULT_POLICY", () => {
+    const net = generateLocalNetwork({ mode: "cohosted", origin: "http://x.test" });
+    expect(net.files["config/network.json"]).toMatchObject({ sequencerUrl: "http://x.test" });
+    const genesis = net.files[".local/genesis.json"] as { signed: { body: { policy: unknown } } };
+    expect(genesis.signed.body.policy).toEqual(DEFAULT_POLICY);
+  });
+
+  it("takes an explicit sequencer URL and policy (tests shorten time-locks)", () => {
+    const policy = {
+      ...DEFAULT_POLICY,
+      governance: { ...DEFAULT_POLICY.governance, timelockSec: 5 },
+    };
+    const net = generateLocalNetwork({
+      mode: "compose",
+      origin: "http://x.test",
+      sequencerUrl: "http://127.0.0.1:9999",
+      policy,
+    });
+    expect(net.files["config/network.json"]).toMatchObject({
+      sequencerUrl: "http://127.0.0.1:9999",
+    });
+    const genesis = net.files[".local/genesis.json"] as { signed: { body: { policy: unknown } } };
+    expect(genesis.signed.body.policy).toEqual(policy);
+  });
+});
 
 describe("runtime", () => {
   it("cohosted: seals GENESIS, seeds staff, mounts the witnesses and survives a restart", async () => {

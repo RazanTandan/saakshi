@@ -68,6 +68,14 @@ const OPS: Op[] = [
     body: zStaffKey,
     responses: { 202: "Pending", 409: "Already has an active key" },
   },
+  {
+    method: "get",
+    path: "/v1/staff",
+    tag: "auth",
+    summary: "Coop staff and their key status (MANAGER), for GOV_ADD_KEY / GOV_REVOKE_KEY",
+    auth: "session",
+    responses: { 200: "Staff list" },
+  },
   // writes
   {
     method: "post",

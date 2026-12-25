@@ -28,6 +28,7 @@ export interface StaffStore {
   createStaff(row: Omit<StaffRow, "status" | "pendingPublicKey">): Promise<void>;
   findByUsername(username: string): Promise<StaffRow | null>;
   getStaff(id: string): Promise<StaffRow | null>;
+  listStaff(): Promise<StaffRow[]>;
   setPendingKey(staffId: string, publicKey: string): Promise<void>;
   createSession(row: SessionRow & { ip: string | null; userAgent: string | null }): Promise<void>;
   getSession(id: string): Promise<SessionRow | null>;
@@ -73,6 +74,11 @@ export class DrizzleStaffStore implements StaffStore {
   async getStaff(id: string): Promise<StaffRow | null> {
     const rows = await this.db.select().from(schema.staff).where(eq(schema.staff.id, id));
     return rows[0] === undefined ? null : toStaff(rows[0]);
+  }
+
+  async listStaff(): Promise<StaffRow[]> {
+    const rows = await this.db.select().from(schema.staff).orderBy(schema.staff.username);
+    return rows.map(toStaff);
   }
 
   async setPendingKey(staffId: string, publicKey: string): Promise<void> {

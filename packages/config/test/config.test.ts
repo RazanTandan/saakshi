@@ -22,6 +22,10 @@ describe("network config", () => {
     const c = parseNetworkConfig(valid);
     expect(c.quorum).toBe(2);
     expect(witnessKeys(c).get("auditor")?.length).toBe(32);
+    expect(c.sequencerUrl).toBeUndefined();
+    expect(
+      parseNetworkConfig({ ...valid, sequencerUrl: "http://localhost:3000" }).sequencerUrl,
+    ).toBe("http://localhost:3000");
   });
 
   it.each([
@@ -32,6 +36,7 @@ describe("network config", () => {
     ["bad key", { ...valid, sequencerPublicKey: KEY.slice(1) }],
     ["bad url", { ...valid, witnesses: [{ ...valid.witnesses[0], url: "not a url" }] }],
     ["bad genesis hash", { ...valid, genesisHash: "xyz" }],
+    ["bad sequencer url", { ...valid, sequencerUrl: "nope" }],
   ])("rejects %s", (_name, value) => {
     expect(() => parseNetworkConfig(value)).toThrow(ConfigError);
   });

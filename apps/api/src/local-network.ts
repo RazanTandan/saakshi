@@ -7,7 +7,13 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
 import { parseNetworkConfig } from "@saakshi/config";
-import { DEFAULT_POLICY, entryLeafData, signEntry, type SignedJson } from "@saakshi/shared";
+import {
+  DEFAULT_POLICY,
+  entryLeafData,
+  signEntry,
+  type PolicyJson,
+  type SignedJson,
+} from "@saakshi/shared";
 import { ulid } from "./ids.ts";
 
 export const WITNESSES = ["regulator", "auditor", "federation"] as const;
@@ -25,6 +31,10 @@ export function generateLocalNetwork(opts: {
   now?: Date;
   /** Explicit witness URLs by id, e.g. separate ports on one machine (tests). */
   witnessUrls?: Partial<Record<(typeof WITNESSES)[number], string>>;
+  /** Where browsers reach the sequencer; defaults to `origin`. */
+  sequencerUrl?: string;
+  /** GENESIS policy; defaults to DEFAULT_POLICY. Tests use it to shorten time-locks. */
+  policy?: PolicyJson;
 }): LocalNetwork {
   const { mode, origin } = opts;
   const now = opts.now ?? new Date();
@@ -97,7 +107,7 @@ export function generateLocalNetwork(opts: {
     signedAt: now.toISOString(),
     body: {
       logId,
-      policy: DEFAULT_POLICY as never,
+      policy: (opts.policy ?? DEFAULT_POLICY) as never,
       initialKeys: PEOPLE.map((p) => ({
         keyId: keyIdOf(p),
         publicKey: b64u(ed25519.getPublicKey(personSk.get(p.personId) ?? new Uint8Array())),
@@ -125,6 +135,7 @@ export function generateLocalNetwork(opts: {
         opts.witnessUrls?.[id] ??
         (mode === "compose" ? `http://witness-${id}:4100` : `${origin}/w/${id}`),
     })),
+    sequencerUrl: opts.sequencerUrl ?? origin,
     genesisHash: bytesToHex(sha256(entryLeafData(genesis))),
   });
 

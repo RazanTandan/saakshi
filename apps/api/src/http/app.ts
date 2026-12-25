@@ -223,7 +223,9 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   /** Identity comes from the session; the key from the on-log registry (03_ARCHITECTURE §12). */
   function staffView(s: StaffRow): Record<string, unknown> {
     const keyId = seq.state.activeKeyByPerson.get(s.personId) ?? null;
-    const keyStatus = keyId !== null ? "ACTIVE" : s.pendingPublicKey !== null ? "PENDING" : "NONE";
+    // An enrolled key that reached the log (and was later revoked) is no longer pending.
+    const pending = s.pendingPublicKey !== null && !onLogKey(s.pendingPublicKey);
+    const keyStatus = keyId !== null ? "ACTIVE" : pending ? "PENDING" : "NONE";
     const onLog = keyId === null ? undefined : seq.state.registry.get(keyId);
     return {
       id: s.id,
@@ -235,8 +237,20 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
       keyId,
       keyStatus,
       // The browser checks its stored key against this before signing anything.
-      publicKey: onLog !== undefined ? base64urlnopad.encode(onLog.publicKey) : s.pendingPublicKey,
+      publicKey:
+        onLog !== undefined
+          ? base64urlnopad.encode(onLog.publicKey)
+          : pending
+            ? s.pendingPublicKey
+            : null,
     };
+  }
+
+  function onLogKey(publicKey: string): boolean {
+    for (const k of seq.state.registry.values()) {
+      if (base64urlnopad.encode(k.publicKey) === publicKey) return true;
+    }
+    return false;
   }
 
   // --- auth -----------------------------------------------------------------
@@ -296,6 +310,13 @@ export async function buildApi(opts: ApiOptions): Promise<FastifyInstance> {
   }));
 
   // --- staff keys -----------------------------------------------------------
+
+  /** Coop staff and their key status: what a MANAGER needs to propose GOV_ADD/REVOKE_KEY. */
+  app.get("/v1/staff", { preHandler: requireStaff(["MANAGER"]) }, async () => ({
+    items: (await opts.staff.listStaff())
+      .filter((s) => s.status === "ACTIVE")
+      .map((s) => ({ ...staffView(s), username: s.username })),
+  }));
 
   app.post("/v1/staff/me/key", { preHandler: requireStaff() }, async (req, reply) => {
     const auth = req.auth;

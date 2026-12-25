@@ -203,6 +203,66 @@ describe("auth (step 4.4)", () => {
     });
   });
 
+  it("lists staff key status for managers; a key that reached the log is never pending again (step 7.1)", async () => {
+    const { net, app } = await setup();
+    const teller = await login(app, "s-teller");
+    expect(
+      (await app.inject({ url: "/v1/staff", headers: { cookie: teller.cookie } })).statusCode,
+    ).toBe(403);
+    let manager = await login(app, "s-manager");
+    const list = async () =>
+      (await app.inject({ url: "/v1/staff", headers: { cookie: manager.cookie } })).json<{
+        items: {
+          username: string;
+          keyStatus: string;
+          keyId: string | null;
+          publicKey: string | null;
+        }[];
+      }>().items;
+    const of = async (username: string) => (await list()).find((s) => s.username === username);
+    expect((await list()).map((s) => s.username)).toEqual(["s-manager", "s-new", "s-teller"]);
+    expect(await of("s-teller")).toMatchObject({ keyStatus: "ACTIVE", keyId: P.teller1.keyId });
+    expect(await of("s-new")).toMatchObject({ keyStatus: "NONE", publicKey: null });
+
+    // The newcomer enrols; governance adds the key; it is later revoked (lost laptop).
+    const sk = ed25519.utils.randomSecretKey();
+    const publicKey = base64urlnopad.encode(ed25519.getPublicKey(sk));
+    const newbie = await login(app, "s-new");
+    await app.inject({
+      method: "POST",
+      url: "/v1/staff/me/key",
+      headers: { cookie: newbie.cookie, "x-csrf-token": newbie.csrf },
+      payload: { publicKey },
+    });
+    expect(await of("s-new")).toMatchObject({ keyStatus: "PENDING", publicKey });
+
+    const run = async (action: Record<string, unknown>, wait = 0) => {
+      const p = await net.submit("manager1", "PROPOSE", { action });
+      const proposalSeq = p.body["seq"];
+      expect(p.status).toBe(202);
+      expect((await net.submit("govAud", "APPROVE", { proposalSeq })).status).toBe(202);
+      expect((await net.submit("govFed", "APPROVE", { proposalSeq })).status).toBe(202);
+      await net.seq.tick();
+      clock.ms += wait;
+      expect((await net.submit("manager1", "EXECUTE", { proposalSeq })).status).toBe(202);
+      await net.seq.tick();
+    };
+    const add = {
+      type: "GOV_ADD_KEY",
+      keyId: "k_newbie",
+      publicKey,
+      role: "TELLER",
+      personId: "newbie",
+      orgId: "COOP",
+      branchId: "ktm",
+    };
+    await run(add, 86_400_000);
+    manager = await login(app, "s-manager"); // the old session idled out during the time-lock
+    expect(await of("s-new")).toMatchObject({ keyStatus: "ACTIVE", keyId: "k_newbie", publicKey });
+    await run({ type: "GOV_REVOKE_KEY", keyId: "k_newbie", reasonCode: "KEY_COMPROMISED" });
+    expect(await of("s-new")).toMatchObject({ keyStatus: "NONE", keyId: null, publicKey: null });
+  });
+
   it("serves public config, health and security headers", async () => {
     const { app } = await setup();
     const cfg = await app.inject({ url: "/v1/config" });

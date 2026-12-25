@@ -189,6 +189,25 @@
         }
       }
     },
+    "/v1/staff": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Coop staff and their key status (MANAGER), for GOV_ADD_KEY / GOV_REVOKE_KEY",
+        "description": "Coop staff and their key status (MANAGER), for GOV_ADD_KEY / GOV_REVOKE_KEY.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff list"
+          }
+        }
+      }
+    },
     "/v1/intents": {
       "post": {
         "tags": [
