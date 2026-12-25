@@ -17,7 +17,7 @@ import { randomBytes } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
 import { demoCards, personaKey } from "@saakshi/api/demo";
 import { WITNESSES } from "@saakshi/api/local-network";
-import { signEntry, type JsonValue } from "@saakshi/shared";
+import { signEntry } from "@saakshi/shared";
 import { DbServer, percentile, Server } from "./live.ts";
 
 /** Render free web service: 0.1 CPU and 512 MB (render.com/docs/compute-plans, 2026-12-25). */
@@ -120,7 +120,9 @@ export async function runDemoProfile(opts: {
   }
 
   try {
-    let { server, sample: freshBoot } = await boot(env);
+    const first = await boot(env);
+    const freshBoot = first.sample;
+    const server = first.server;
     opts.onProgress?.(`fresh demo boot: ${String(freshBoot.entries)} entries`);
 
     // Visitors: teller1 deposits to the first demo card at a steady rate.
@@ -157,7 +159,7 @@ export async function runDemoProfile(opts: {
           kind: "DEPOSIT",
           keyId: "k_teller1",
           signedAt: new Date().toISOString(),
-          body: { accountRef, amountPaisa: "10000", channel: "COUNTER" } as JsonValue,
+          body: { accountRef, amountPaisa: "10000", channel: "COUNTER" },
         },
         tellerKey,
       );
@@ -191,9 +193,9 @@ export async function runDemoProfile(opts: {
     await server.stop();
 
     // A restart (Render restarts free services at any time): replay that day's log.
-    let restartBoot: BootSample;
-    ({ server, sample: restartBoot } = await boot(env));
-    await server.stop();
+    const second = await boot(env);
+    const restartBoot = second.sample;
+    await second.server.stop();
     opts.onProgress?.(`demo restart: ${String(restartBoot.entries)} entries`);
 
     return {

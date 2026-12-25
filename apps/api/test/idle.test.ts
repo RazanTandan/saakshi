@@ -22,6 +22,7 @@ let served: Served;
 
 // Every query the driver sends, wherever it comes from (pool.query goes through Client.query).
 let queries: string[] = [];
+// eslint-disable-next-line @typescript-eslint/unbound-method -- re-applied with the right `this`
 const original = pg.Client.prototype.query;
 pg.Client.prototype.query = function (this: pg.Client, ...args: unknown[]) {
   const first = args[0];
