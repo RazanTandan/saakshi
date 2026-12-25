@@ -83,7 +83,9 @@ function PasswordForm({
 
 export function KeyPage({ onSkip }: { onSkip?: () => void }) {
   const { t } = useTranslation();
-  const { me, storedKey, unlock, importKey, enrolNewKey, forgetKey } = useSession();
+  const { me, storedKey, unlock, importKey, enrolNewKey, forgetKey, demo, demoLogin } =
+    useSession();
+  const [demoError, setDemoError] = useState<unknown>(null);
   if (me === null) return null;
   const storedMatches = storedKey?.publicKey === me.publicKey;
 
@@ -97,6 +99,23 @@ export function KeyPage({ onSkip }: { onSkip?: () => void }) {
         </p>
       )}
       {me.keyStatus === "NONE" && <p className="banner banner-info">{t("key.noKey")}</p>}
+
+      {demo !== null && me.keyStatus === "ACTIVE" && (
+        <section className="card">
+          <p className="small">{t("demo.useKeyHint")}</p>
+          <ErrorText error={demoError} />
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setDemoError(null);
+              demoLogin(me.personId).catch(setDemoError);
+            }}
+          >
+            {t("demo.useKey", { name: me.displayName })}
+          </button>
+        </section>
+      )}
 
       {storedMatches && (
         <PasswordForm

@@ -5,12 +5,13 @@
  * them approve and veto with keys that never leave this browser.
  */
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import type { i18n as I18n } from "i18next";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { canApprove } from "@saakshi/rules";
 import type { SignedJson } from "@saakshi/shared";
 import { ApiError } from "../lib/api.ts";
+import { fetchDemo, type DemoInfo, type DemoLoginReply } from "../lib/demo.ts";
 import { submitIntent, trackIntent, type Outcome } from "../lib/intents.ts";
 import {
   BadKeyFileError,
@@ -22,6 +23,7 @@ import {
   type StoredKey,
 } from "../lib/keystore.ts";
 import { signIntent, type Signer } from "../lib/signer.ts";
+import { DemoBanner } from "../ui/DemoBanner.tsx";
 import { DateTime, Field, LanguageSwitch, Loading, Money, shortRef } from "../ui/format.tsx";
 import {
   asProposal,
@@ -81,6 +83,7 @@ export function OversightApp({ i18n, ...rest }: OversightProps) {
 }
 
 interface Ctx {
+  pageUrl: string;
   e: Endpoints;
   config: OversightConfig;
   fetchJson: FetchJson;
@@ -110,7 +113,21 @@ function Oversight({
   const ctx: Ctx | null =
     config.data === undefined
       ? null
-      : { e: endpoints(config.data, pageUrl), config: config.data, fetchJson, fetchImpl, pollMs };
+      : {
+          pageUrl,
+          e: endpoints(config.data, pageUrl),
+          config: config.data,
+          fetchJson,
+          fetchImpl,
+          pollMs,
+        };
+  const sequencer = ctx?.e.sequencer ?? null;
+  const demo = useQuery({
+    queryKey: ["demo", sequencer],
+    queryFn: () => (sequencer === null ? null : fetchDemo(sequencer, fetchImpl)),
+    enabled: ctx !== null,
+    staleTime: Infinity,
+  });
 
   return (
     <div className="oversight">
@@ -134,6 +151,7 @@ function Oversight({
         )}
         <LanguageSwitch />
       </header>
+      <DemoBanner demo={demo.data} />
       <p className="demo-note">{t("common.synthetic")}</p>
       <main className="page">
         {config.isPending && <Loading />}
@@ -148,7 +166,12 @@ function Oversight({
               {t("oversight.servedBy", { witness: t(`portal.witness.${ctx.config.self}`) })}
             </p>
             {session === null ? (
-              <SignIn ctx={ctx} kdfIterations={kdfIterations} onSignedIn={setSession} />
+              <SignIn
+                ctx={ctx}
+                demo={demo.data ?? null}
+                kdfIterations={kdfIterations}
+                onSignedIn={setSession}
+              />
             ) : (
               <Dashboard ctx={ctx} session={session} />
             )}
@@ -168,16 +191,19 @@ function useKeyErrorText(): (err: unknown) => string {
     if (err instanceof BadKeyFileError) return t("key.badFile");
     if (err instanceof WrongPasswordError) return t("key.wrongPassword");
     if (err instanceof KeyRefusedError) return t(`oversight.refused.${err.reason}`);
+    if (err instanceof ApiError && err.status === 409) return t("demo.keyGone");
     return t("common.unknownError", { message: err instanceof Error ? err.message : String(err) });
   };
 }
 
 function SignIn({
   ctx,
+  demo,
   kdfIterations,
   onSignedIn,
 }: {
   ctx: Ctx;
+  demo: DemoInfo | null;
   kdfIterations: number;
   onSignedIn: (s: Session) => void;
 }) {
@@ -203,6 +229,36 @@ function SignIn({
     onSignedIn({ who, signer: { logId: ctx.config.logId, keyId: who.keyId, secretKey } });
     return who;
   };
+
+  // The public demo: this witness's personas sign in with the key the demo hands out (in memory).
+  const home = `/w/${ctx.config.self}/oversight/`;
+  const personas = demo?.personas.filter((p) => p.app === home) ?? [];
+  async function demoSignIn(personId: string) {
+    if (ctx.e.sequencer === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await (ctx.fetchImpl ?? fetch)(`${ctx.e.sequencer}/v1/demo/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ persona: personId }),
+      });
+      const body = (await res.json()) as Record<string, unknown>;
+      if (!res.ok) throw new ApiError(res.status, body);
+      const parsed = parseKeyFile(JSON.stringify((body as unknown as DemoLoginReply).keyFile));
+      await signInWith(parsed.secretKey, parsed.keyId);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
+  const asked = useRef(false);
+  const wanted = new URL(ctx.pageUrl).searchParams.get("persona");
+  useEffect(() => {
+    if (asked.current || wanted === null || !personas.some((p) => p.personId === wanted)) return;
+    asked.current = true;
+    void demoSignIn(wanted);
+  });
 
   async function unlock(e: SyntheticEvent) {
     e.preventDefault();
@@ -249,6 +305,26 @@ function SignIn({
         <p className="error" role="alert">
           {errorText(error)}
         </p>
+      )}
+      {personas.length > 0 && (
+        <section className="card" aria-labelledby="demo-title">
+          <h2 id="demo-title">{t("demo.title")}</h2>
+          <p className="small">{t("demo.intro")}</p>
+          <ul className="personas">
+            {personas.map((p) => (
+              <li key={p.personId}>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void demoSignIn(p.personId)}
+                >
+                  {t("demo.signInAs", { name: `${p.displayName} (${t(`role.${p.role}`)})` })}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {stored.length > 0 && (
         <form className="card" onSubmit={(e) => void unlock(e)}>

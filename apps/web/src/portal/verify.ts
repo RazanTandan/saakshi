@@ -51,6 +51,8 @@ export interface PortalConfig {
   /** The witness that served this page. */
   self: string;
   proposalTtlSec: number;
+  /** Where the sequencer is ("" for this origin). The portal never uses it to verify anything. */
+  sequencerUrl?: string | null;
 }
 
 /** GETs JSON; rejects on network errors and non-2xx answers (`status` set when known). */

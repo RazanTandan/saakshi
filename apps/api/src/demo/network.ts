@@ -129,5 +129,4 @@ export async function wipeDatabase(url: string): Promise<void> {
   }
 }
 
-
 export const encodeKey = (k: Uint8Array): string => base64urlnopad.encode(k);

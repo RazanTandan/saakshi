@@ -5,6 +5,7 @@ import { OfflineError } from "../lib/api.ts";
 import { LanguageSwitch } from "./format.tsx";
 import type { Health, StaffRole } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
+import { DemoBanner } from "./DemoBanner.tsx";
 
 const NAV: { to: string; key: string; roles: StaffRole[] }[] = [
   { to: "/", key: "nav.home", roles: ["TELLER", "MANAGER", "BOARD"] },
@@ -20,7 +21,7 @@ const NAV: { to: string; key: string; roles: StaffRole[] }[] = [
 /** Read-only mode, missing witness quorum and lost connection, checked every 10 s. */
 function Banners() {
   const { t } = useTranslation();
-  const { api, network } = useSession();
+  const { api, network, demo } = useSession();
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api.get<Health>("/v1/health/ready"),
@@ -38,6 +39,7 @@ function Banners() {
   }
   return (
     <>
+      <DemoBanner demo={demo} />
       {banners.map((b) => (
         <p key={b.text} className={`banner banner-${b.kind}`} role="alert">
           {b.text}

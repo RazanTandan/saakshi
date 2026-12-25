@@ -433,6 +433,29 @@ export const en = {
     and: "{{a}} and {{b}}",
   },
   /** Why the ledger refused an entry (rule codes, Spec 02 §9). */
+  demo: {
+    banner:
+      "Demo with synthetic data. The three witnesses share one server here, so this shows the protocol, not independent organisations. Resets every night at 02:00 Nepal time; waiting periods are shortened to {{minutes}} minutes.",
+    title: "Try the demo",
+    intro:
+      "Pick a person. Each signs with their own key, which this demo hands out; in a real cooperative a key never leaves its owner's device.",
+    staffHeading: "Cooperative staff",
+    oversightHeading: "Regulator, auditor and governors",
+    oversightHint:
+      "They use the oversight app, served by their own witness, not by the cooperative.",
+    signInAs: "Sign in as {{name}}",
+    openAs: "Open as {{name}}",
+    useKey: "Use the demo key for {{name}}",
+    useKeyHint:
+      "This browser forgot the demo key when the page reloaded. The demo can hand it out again.",
+    portalHeading: "Members",
+    portalHint: "A member checks their own account with the backup code printed on their card.",
+    portalLink: "Open the member portal",
+    cardOf: "{{name}}'s card",
+    cardsHint: "Demo cards: type one of these backup codes below.",
+    keyGone:
+      "This person's demo key was replaced or revoked in today's demo. It comes back after the nightly reset.",
+  },
   rejection: {
     "wrong-log": "The entry was made for a different ledger.",
     "bad-seq": "The entry is out of order.",

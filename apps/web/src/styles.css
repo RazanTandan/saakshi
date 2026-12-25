@@ -237,6 +237,31 @@ button:disabled {
   border-color: var(--ok);
   color: var(--ok);
 }
+.banner-demo {
+  background: var(--info-bg);
+  border-color: var(--brand);
+  font-size: 0.9rem;
+}
+
+/* public demo: persona picker */
+.personas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.personas button,
+.personas a {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.demo-codes code {
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
 
 /* member portal */
 .camera {

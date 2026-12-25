@@ -7,6 +7,8 @@ import type { i18n as I18n } from "i18next";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import type { AccountView } from "@saakshi/rules";
 import { accountRefFromSecret, parseCardInput } from "@saakshi/shared";
+import { fetchDemo, type DemoInfo } from "../lib/demo.ts";
+import { DemoBanner } from "../ui/DemoBanner.tsx";
 import { DateTime, Field, LanguageSwitch, Loading, Money, Num } from "../ui/format.tsx";
 import { scanWithCamera } from "./scan.ts";
 import {
@@ -55,6 +57,20 @@ function Portal({
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The public demo's banner and card codes, shown for convenience only: verification below
+  // talks to the witnesses alone and never uses anything the sequencer says.
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
+  const sequencerUrl = config !== null && config !== "error" ? config.sequencerUrl : null;
+  useEffect(() => {
+    if (sequencerUrl === null || sequencerUrl === undefined) return;
+    let live = true;
+    void fetchDemo(sequencerUrl.replace(/\/+$/, "")).then((d) => {
+      if (live) setDemo(d);
+    });
+    return () => {
+      live = false;
+    };
+  }, [sequencerUrl]);
 
   useEffect(() => {
     let live = true;
@@ -98,6 +114,7 @@ function Portal({
         <strong>{t("common.appName")}</strong>
         <LanguageSwitch />
       </header>
+      <DemoBanner demo={demo} />
       <p className="banner banner-info demo">{t("common.synthetic")}</p>
       <main className="page narrow">
         <h1>{t("portal.title")}</h1>
@@ -127,6 +144,18 @@ function Portal({
             ) : (
               <>
                 <p>{t("portal.intro")}</p>
+                {demo !== null && (
+                  <div className="card demo-codes">
+                    <p className="small">{t("demo.cardsHint")}</p>
+                    <ul>
+                      {demo.cards.map((c) => (
+                        <li key={c.fallbackCode}>
+                          {t("demo.cardOf", { name: c.fullName })}: <code>{c.fallbackCode}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <form onSubmit={onSubmit} noValidate>
                   <Field label={t("portal.code")} hint={t("portal.codeHint")}>
                     <input

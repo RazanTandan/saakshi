@@ -242,4 +242,22 @@ describe("server-sent events (step 4.6)", () => {
     expect(text).toContain('"type":"intent.committed"');
     ctrl.abort();
   });
+
+  it("ends open streams when the server closes, so a restart never waits on a browser", async () => {
+    const net = await openNet();
+    const api = await withApi(net);
+    const url = await api.app.listen({ port: 0, host: "127.0.0.1" });
+    const { cookie } = await api.as("teller");
+    const res = await fetch(`${url}/v1/events`, { headers: { cookie } });
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    await reader.read(); // ": connected"
+    const closed = api.app.close().then(() => "closed");
+    const timeout = new Promise((r) => {
+      setTimeout(() => {
+        r("still waiting");
+      }, 5_000);
+    });
+    expect(await Promise.race([closed, timeout])).toBe("closed");
+    expect((await reader.read()).done).toBe(true);
+  });
 });

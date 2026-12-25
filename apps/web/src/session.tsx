@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { base64urlnopad } from "@scure/base";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { Api, ApiError } from "./lib/api.ts";
+import { fetchDemo, type DemoInfo, type DemoLoginReply } from "./lib/demo.ts";
 import {
   decryptKey,
   encryptKey,
@@ -55,6 +56,10 @@ export interface Session {
   /** Increments at every sign-in, so per-sign-in UI state can reset. */
   generation: number;
   login: (username: string, password: string) => Promise<void>;
+  /** The public demo's personas and cards; null when this server is not the demo. */
+  demo: DemoInfo | null;
+  /** Demo only: sign in as a coop persona; its key is held in memory, never stored. */
+  demoLogin: (persona: string) => Promise<void>;
   logout: () => Promise<void>;
   unlock: (password: string) => Promise<void>;
   importKey: (fileText: string, password: string) => Promise<void>;
@@ -94,6 +99,7 @@ export function SessionProvider({
   const [secret, setSecret] = useState<Uint8Array | null>(null);
   const [storedKey, setStoredKey] = useState<StoredKey | null>(null);
   const [expired, setExpired] = useState(false);
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
   const phaseRef = useRef<Phase>("loading");
   useEffect(() => {
     phaseRef.current = phase;
@@ -152,6 +158,10 @@ export function SessionProvider({
     }
   }, [api, adopt]);
 
+  useEffect(() => {
+    void fetchDemo("", fetchImpl).then(setDemo);
+  }, [fetchImpl]);
+
   // First load: resume an existing session (the cookie survives a page reload).
   useEffect(() => {
     void (async () => {
@@ -175,6 +185,19 @@ export function SessionProvider({
           // a key encrypted with an older password: the unlock screen asks for it
         }
       }
+    },
+    [api, adopt],
+  );
+
+  const demoLogin = useCallback(
+    async (persona: string) => {
+      const reply = await api.post<DemoLoginReply>("/v1/demo/login", { persona });
+      if (reply.staff === undefined || reply.csrfToken === undefined) {
+        throw new Error(`${persona} works in ${reply.app}, not in the staff app`);
+      }
+      await adopt({ staff: reply.staff, csrfToken: reply.csrfToken });
+      const file = parseKeyFile(JSON.stringify(reply.keyFile));
+      if (pub(file.secretKey) === reply.staff.publicKey) setSecret(file.secretKey);
     },
     [api, adopt],
   );
@@ -261,6 +284,8 @@ export function SessionProvider({
       expired,
       generation,
       login,
+      demo,
+      demoLogin,
       logout,
       unlock,
       importKey,
@@ -278,6 +303,8 @@ export function SessionProvider({
       expired,
       generation,
       login,
+      demo,
+      demoLogin,
       logout,
       unlock,
       importKey,

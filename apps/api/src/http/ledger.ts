@@ -234,10 +234,18 @@ export function registerLedgerRoutes(app: FastifyInstance, deps: LedgerRouteDeps
     },
   );
 
-  // Server-sent events (Spec 05 §4).
+  // Server-sent events (Spec 05 §4). Open streams are ended before the server closes, or close()
+  // would wait for them forever (a restart, or the demo reset, with a staff app open).
+  const streams = new Set<{ end: () => void }>();
+  app.addHook("preClose", (done) => {
+    for (const r of streams) r.end();
+    streams.clear();
+    done();
+  });
   app.get("/v1/events", { preHandler: staffOnly }, (req, reply) => {
     reply.hijack();
     const res = reply.raw;
+    streams.add(res);
     res.writeHead(200, {
       "content-type": "text/event-stream",
       "cache-control": "no-store",
@@ -251,6 +259,7 @@ export function registerLedgerRoutes(app: FastifyInstance, deps: LedgerRouteDeps
     const beat = setInterval(() => res.write(": ping\n\n"), deps.heartbeatMs ?? 25_000);
     beat.unref();
     req.raw.on("close", () => {
+      streams.delete(res);
       off();
       clearInterval(beat);
     });
