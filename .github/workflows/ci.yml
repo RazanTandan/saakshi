@@ -13,10 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: format · lint · typecheck · test
+  static:
+    name: format · lint · typecheck
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -39,13 +39,39 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Test
-        run: pnpm test
+  # One job per package, in parallel: each runs its tests once, with its coverage gate
+  # (tlog, shared, rules >= 95%; witness ADR-0010; api ADR-0012; web, eval). In one job, the
+  # tests and then the coverage run took longer than 15 minutes on a 2-core runner.
+  test:
+    name: test (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [config, shared, tlog, rules, witness, api, web, eval]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # config has no coverage gate; every other package runs vitest with --coverage.
+      - name: Tests with the coverage gate
+        run: |
+          if [ "${{ matrix.package }}" = config ]; then
+            pnpm --filter @saakshi/config test
+          else
+            pnpm --filter "@saakshi/${{ matrix.package }}" test:coverage
+          fi
         env:
           ADVERSARIAL_RUNS: "1000"
-
-      - name: Coverage gate (tlog, shared, rules >= 95%; witness ADR-0010; api ADR-0012)
-        run: pnpm test:coverage
 
   e2e:
     name: end-to-end (Playwright, Chromium)
