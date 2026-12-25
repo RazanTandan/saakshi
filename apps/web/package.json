@@ -4,6 +4,9 @@
   "private": true,
   "description": "Saakshi staff app and member verification portal",
   "type": "module",
+  "exports": {
+    "./portal-verify": "./src/portal/verify.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dev": "vite",

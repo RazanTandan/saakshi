@@ -1,5 +1,11 @@
 /** @saakshi/api: the Saakshi sequencer and staff API (Spec 03 §5, Spec 05). */
-export { connectPostgres, MIGRATIONS_DIR, type Connection, type Db } from "./db/index.ts";
+export {
+  connectPostgres,
+  MIGRATIONS_DIR,
+  schema as sequencerSchema,
+  type Connection,
+  type Db,
+} from "./db/index.ts";
 export {
   Sequencer,
   SequencerStartupError,

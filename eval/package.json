@@ -1,0 +1,32 @@
+{
+  "name": "@saakshi/eval",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Saakshi evaluation harness: attack suite E1-E13 against a conventional baseline, and performance",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "eval": "node src/main.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-socket": "0.3.5",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
+    "@saakshi/api": "workspace:*",
+    "@saakshi/config": "workspace:*",
+    "@saakshi/rules": "workspace:*",
+    "@saakshi/shared": "workspace:*",
+    "@saakshi/tlog": "workspace:*",
+    "@saakshi/web": "workspace:*",
+    "@saakshi/witness": "workspace:*",
+    "@scure/base": "2.5.1",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

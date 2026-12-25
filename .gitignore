@@ -33,3 +33,7 @@ test-results/
 # Private working notes (kept local, never pushed)
 research/
 planning/
+
+# eval quick-mode output (the committed results come from a full run)
+eval/results-quick.md
+eval/results-quick.json
