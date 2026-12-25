@@ -21,6 +21,7 @@
     "start": "node apps/api/src/main.ts",
     "demo": "node apps/api/scripts/demo-secrets.ts --write-local && node --env-file=.local/demo.env apps/api/src/main.ts",
     "demo:secrets": "node apps/api/scripts/demo-secrets.ts",
+    "demo:check-db": "node --env-file=.local/neon.env apps/api/scripts/check-db.ts",
     "smoke": "node apps/api/scripts/smoke.ts",
     "eval": "pnpm --filter @saakshi/eval eval --",
     "eval:deploy": "pnpm --filter @saakshi/eval eval:deploy --"
