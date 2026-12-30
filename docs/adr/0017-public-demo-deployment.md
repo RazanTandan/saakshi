@@ -89,8 +89,15 @@ That is enough for a demo, and it is why the reset is nightly. The M8 finding st
 - The persona keys are public by design, and anyone can act as any persona. The data is synthetic and is wiped nightly.
 - Render's free instance sleeps after 15 minutes without traffic. With the 5-minute pinger it stays awake, which uses about 744 of the 750 free hours in a 31-day month, so nothing else in the workspace can run all month.
 
-**Not verified yet.** It will be verified when deployed:
+**Checked on the live service** (<https://saakshi-q3im.onrender.com>, 2026-12-30, Render and Neon in Singapore, Postgres 18.7):
 
-- `DROP SCHEMA` on Neon itself (the smoke test checks it on Postgres 17 with an ordinary owner role, in CI and locally);
+- the demo booted on empty Neon databases and seeded its 49 entries, and all three witnesses held them;
+- a signed deposit was committed 1.6 s after it was sent (one sample), and the portal's verification code confirmed the new balance from two witnesses;
+- the server process used 116 MB (resident) shortly after boot;
+- a reset without the token was refused.
+
+**Not verified yet:**
+
+- a reset on the live service, which runs `DROP SCHEMA` on Neon itself (the smoke test checks it on Postgres 17 with an ordinary owner role, in CI and locally);
 - the Codespaces configuration;
-- the live service: the public URL, memory on Render, Neon scaling to zero, and a $0 bill. The runbook (§8) lists the checks to run once it is deployed.
+- over a few days: memory on Render, Neon scaling to zero, and a $0 bill. The runbook (§8) lists the checks.

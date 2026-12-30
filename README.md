@@ -31,7 +31,7 @@ Saakshi ("witness") records every transaction in an append-only **Merkle-tree lo
 
 The public demo runs on free tiers (Render, Neon) and resets every night at 02:00 Nepal time. Pick a person on the sign-in page: a teller, a manager, a board member, or the regulator, auditor and governors in their own oversight app. The sign-in page also shows two member cards' backup codes for the member portal.
 
-- **Demo link:** not deployed yet. It goes here once it is live.
+- **Demo link:** <https://saakshi-q3im.onrender.com>
 - To run the same demo on your machine or in GitHub Codespaces: `pnpm install && pnpm --filter @saakshi/web build && pnpm demo`, then open http://localhost:3000/.
 
 In the demo the three witnesses share one server, so it shows the protocol, not independent organisations. The persona keys are handed out on purpose, and waiting periods are shortened to 10 minutes. On the free instance (0.1 CPU) the first page after a restart can take about a minute.
