@@ -5,7 +5,7 @@ name: Demo nightly
 # the server: Spec 03 §6); then the demo is reset to a new log (ADR-0017).
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
-#   DEMO_URL          e.g. https://saakshi.onrender.com (no trailing slash)
+#   DEMO_URL          e.g. https://saakshi.onrender.com (a trailing slash is ignored)
 #   DEMO_RESET_TOKEN  the same value as on Render
 # Without DEMO_URL the job only says so: nothing is deployed yet.
 on:
@@ -47,6 +47,7 @@ jobs:
       - name: Fetch the day's last checkpoint from two witnesses
         if: steps.deployed.outputs.yes == 'true'
         run: |
+          DEMO_URL="${DEMO_URL%/}" # a pasted address often ends in "/"
           get() { curl -fsS --retry 6 --retry-delay 15 --retry-all-errors --max-time 120 "$1"; }
           get "${DEMO_URL}/w/regulator/v1/checkpoint" > /tmp/regulator.json
           get "${DEMO_URL}/w/auditor/v1/checkpoint" > /tmp/auditor.json
@@ -75,6 +76,7 @@ jobs:
       - name: Reset the demo
         if: steps.deployed.outputs.yes == 'true'
         run: |
+          DEMO_URL="${DEMO_URL%/}" # a pasted address often ends in "/"
           code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 -X POST \
             -H "authorization: Bearer ${DEMO_RESET_TOKEN}" "${DEMO_URL}/v1/demo/reset")"
           [ "${code}" = 202 ] || { echo "::error::reset answered ${code}"; exit 1; }

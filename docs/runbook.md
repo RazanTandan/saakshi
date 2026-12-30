@@ -148,7 +148,7 @@ pnpm demo        # writes .local/demo.env on first use; open http://localhost:30
    ```
    Then open the URL, sign in as Sita Teller, make a deposit, and check a demo card in the member portal.
 6. **UptimeRobot:** add an HTTP(s) monitor for `https://<service>.onrender.com/v1/health/live`, every 5 minutes. Do not use `/v1/health/ready`: it queries the databases, so Neon would never scale to zero.
-7. **GitHub:** under Settings → Secrets and variables → Actions, add `DEMO_URL` (`https://<service>.onrender.com`, no trailing slash) and `DEMO_RESET_TOKEN` (the same value as on Render). Then run the workflow "Demo nightly" once by hand (Actions → Demo nightly → Run workflow). It should commit `checkpoints/<logId>.json` to the `checkpoints` branch and report `reset: <old> -> <new>`.
+7. **GitHub:** under Settings → Secrets and variables → Actions, add `DEMO_URL` (`https://<service>.onrender.com`) and `DEMO_RESET_TOKEN` (the same value as on Render). Then run the workflow "Demo nightly" once by hand (Actions → Demo nightly → Run workflow). It should commit `checkpoints/<logId>.json` to the `checkpoints` branch and report `reset: <old> -> <new>`.
 8. **Put the URL in the README** ("Try it").
 
 ### Checks after a day or two
