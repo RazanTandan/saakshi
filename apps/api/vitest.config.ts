@@ -7,6 +7,9 @@ export default defineConfig({
     // files running in parallel, so the limit is generous; a hang still fails.
     testTimeout: 90_000,
     hookTimeout: 90_000,
+    // One file can use about 3 GB (several networks of 4 databases each). A worker per core used up
+    // an 8 GB machine, and tests then timed out; two workers run the suite in about 4 minutes.
+    maxWorkers: 2,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
