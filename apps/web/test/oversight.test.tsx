@@ -40,14 +40,16 @@ async function flaggedLoan(rupees: number): Promise<number> {
   });
 }
 
-/** Waits until the regulator witness's replay holds proposal `seq`. */
+/** Waits until every witness's replay holds proposal `seq`: a veto goes to all three. */
 async function witnessSees(seq: number): Promise<void> {
   await vi.waitFor(
     async () => {
-      const r = (await defaultFetchJson(
-        `${inject("apiBase")}/w/regulator/v1/proposals?status=OPEN`,
-      )) as { proposals: { seq: number }[] };
-      if (!r.proposals.some((p) => p.seq === seq)) throw new Error("not yet");
+      for (const id of ["regulator", "auditor", "federation"]) {
+        const r = (await defaultFetchJson(
+          `${inject("apiBase")}/w/${id}/v1/proposals?status=OPEN`,
+        )) as { proposals: { seq: number }[] };
+        if (!r.proposals.some((p) => p.seq === seq)) throw new Error(`not yet at ${id}`);
+      }
     },
     { timeout: 15_000, interval: 100 },
   );

@@ -769,6 +769,9 @@ export class Witness {
     }
     const now = this.clock();
     const p = this.state.proposals.get(proposalSeq);
+    // The ledger can bring a veto here before its direct copy: it is recorded, so say so.
+    if (p?.status === "VETOED" && p.vetoBy.includes(key.role))
+      return { status: 200, body: { status: "sequenced", proposalSeq } };
     if (p === undefined || !isLive(p, now)) return { status: 422, body: { error: "not-open" } };
     if (p.vetoBy.length === 0) return { status: 422, body: { error: "not-vetoable" } };
     if (!p.vetoBy.includes(key.role)) return { status: 422, body: { error: "forbidden-role" } };

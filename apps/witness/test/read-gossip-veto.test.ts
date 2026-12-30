@@ -356,6 +356,21 @@ describe("pending vetoes and the censorship guard (step 3.6)", () => {
     expect((await db.pg.query("select 1 from alerts")).rows).toHaveLength(0);
   });
 
+  it("acknowledges a veto that reached it through the ledger first", async () => {
+    const { reg, s, proposalSeq, db } = await setup();
+    clock.ms += 60_000;
+    const v = veto(proposalSeq);
+    s.addRaw({ ...v, seq: s.nextSeq });
+    expect((await reg.submit(s.checkpoint())).status).toBe(200);
+    expect(await reg.submitVeto({ signed: v.signed, sig: v.sig })).toEqual({
+      status: 200,
+      body: { status: "sequenced", proposalSeq },
+    });
+    const teller = veto(proposalSeq, P.teller1);
+    expect((await reg.submitVeto({ signed: teller.signed, sig: teller.sig })).status).toBe(422);
+    expect((await db.pg.query("select 1 from pending_vetoes")).rows).toHaveLength(0);
+  });
+
   it("alerts when a received veto is not sequenced within 2 minutes", async () => {
     const { reg, proposalSeq, db } = await setup();
     const v = veto(proposalSeq);
