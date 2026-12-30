@@ -1,9 +1,9 @@
 # Saakshi evaluation results
 
-> Written by `pnpm eval` on 2026-12-25T11:34:53.824Z (full mode) at commit `4a8a194`.
-> Machine: AMD Ryzen 5 8645HS w/ Radeon 760M Graphics × 12, 15 GB RAM, Windows_NT 10.0.26300, Node 24.12.0.
+> Written by `pnpm eval` on 2026-12-30T08:29:52.538Z (full mode) at commit `c336726`.
+> Machine: AMD Ryzen 5 8645HS w/ Radeon 760M Graphics × 12, 7 GB RAM, Linux 6.18.58.1-microsoft-standard-WSL2, Node 24.24.0.
 
-Every number below was measured by the harness in this run. Nothing is estimated or copied from elsewhere; where a target was missed, it says so. How the harness works, what the baseline is and what these results do not show are in [ADR-0016](../docs/adr/0016-evaluation-harness.md).
+Every number below was measured by the harness: the attacks in this run, the performance in the earlier run named in section 2. Nothing is estimated or copied from elsewhere; where a target was missed, it says so. How the harness works, what the baseline is and what these results do not show are in [ADR-0016](../docs/adr/0016-evaluation-harness.md).
 
 ## 1. Attack suite (E1–E13)
 
@@ -13,21 +13,21 @@ Each attack ran **5** time(s) against each system, each run on a fresh ledger wi
 - **Detected**: something flagged it without anyone having to suspect it first: a witness alert, the sequencer refusing to start on its own database, a failed portal verification, or the baseline auditor's checks (balances against transactions, the audit log against transactions, approvals behind large withdrawals). A member noticing a wrong balance is not counted.
 - **Member sees**: runs in which a member who checks their own account would see the attack's effect (only reported where that is the question).
 
-| ID  | Attack                                                                          | Baseline prevented | Baseline detected | Saakshi prevented | Saakshi detected | Member sees (baseline / Saakshi) | Plan's expectation met |
-| --- | ------------------------------------------------------------------------------- | ------------------ | ----------------- | ----------------- | ---------------- | -------------------------------- | ---------------------- |
-| E1  | Admin SQL UPDATE of a past entry (skim a member's deposit)                      | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E2  | Admin DELETE of an entry (erase a member's latest deposit)                      | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E3  | Backdated entry (a deposit dated three days ago)                                | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E4  | Replay of a signed intent (withdraw twice with one signature)                   | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E5  | High-value withdrawal with a single signer, bypassing the UI                    | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E6  | Admin changes a balance directly (credit an accomplice)                         | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E7  | One compromised staff key (a teller's) used to take Rs 5,00,000 from a member   | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | **differs**            |
-| E8  | N−1 colluding signers (a large withdrawal without the board)                    | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E9  | Admin inserts a fake approver (a board member who does not exist)               | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E10 | Split view: one history for the member, another for the regulator               | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
-| E11 | One witness compromised (cosigns an invalid withdrawal)                         | n/a                | n/a               | 5/5               | 5/5              | — / —                            | yes                    |
-| E12 | Teller takes a member's cash and records nothing                                | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | yes                    |
-| E13 | All required signers collude (a large withdrawal approved by manager and board) | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | **differs**            |
+| ID  | Attack                                                                                     | Baseline prevented | Baseline detected | Saakshi prevented | Saakshi detected | Member sees (baseline / Saakshi) | Plan's expectation met |
+| --- | ------------------------------------------------------------------------------------------ | ------------------ | ----------------- | ----------------- | ---------------- | -------------------------------- | ---------------------- |
+| E1  | Admin SQL UPDATE of a past entry (skim a member's deposit)                                 | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E2  | Admin DELETE of an entry (erase a member's latest deposit)                                 | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E3  | Backdated entry (a deposit dated three days ago)                                           | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E4  | Replay of a signed intent (withdraw twice with one signature)                              | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E5  | High-value withdrawal with a single signer, bypassing the UI                               | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E6  | Admin changes a balance directly (credit an accomplice)                                    | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E7  | One compromised staff key (a teller's) used to take Rs 5,00,000 from a member within a day | 0/5                | 0/5               | 5/5               | 0/5              | 5/5 / 5/5                        | yes                    |
+| E8  | N−1 colluding signers (a large withdrawal without the board)                               | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E9  | Admin inserts a fake approver (a board member who does not exist)                          | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E10 | Split view: one history for the member, another for the regulator                          | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
+| E11 | One witness compromised (cosigns an invalid withdrawal)                                    | n/a                | n/a               | 5/5               | 5/5              | — / —                            | yes                    |
+| E12 | Teller takes a member's cash and records nothing                                           | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | yes                    |
+| E13 | All required signers collude (a large withdrawal approved by manager and board)            | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | **differs**            |
 
 ### What happened in each attack
 
@@ -154,11 +154,11 @@ _Saakshi:_
 1. witness alerts: regulator:RULE_VIOLATION, auditor:RULE_VIOLATION, federation:RULE_VIOLATION
 1. witnesses hold Rs 1,000 / Rs 1,000 / Rs 1,000; member's portal: verified, Rs 1,000
 
-#### E7: One compromised staff key (a teller's) used to take Rs 5,00,000 from a member
+#### E7: One compromised staff key (a teller's) used to take Rs 5,00,000 from a member within a day
 
 - **Attacker:** outsider holding one teller's credential (no database access)
 - **Plan expected:** baseline: Full access at that role; Saakshi: Limited to its tier
-- **Note:** Each withdrawal is limited to the key's tier in both systems, but neither limits how many: twenty withdrawals of Rs 25,000 reach the goal. Saakshi's difference is that each one is signed by the stolen key and visible, verified, to the member and the regulator. A per-key daily limit is future work.
+- **Note:** Prevented means the goal was not reached, not that nothing was lost: the thief still takes the daily limit (Rs 1,00,000), and could take it again each day until the key is revoked. No alert is raised. Each withdrawal is signed by the stolen key and visible, verified, to the member and the regulator.
 
 _Baseline:_
 
@@ -172,9 +172,11 @@ _Saakshi:_
 
 1. one withdrawal of Rs 5,00,000: 422 over-tier
 1. propose it and approve it themself: 422 self-approval
-1. 20 withdrawals of Rs 25,000 each: 20 committed, each signed by k_teller1
+1. 20 withdrawals of Rs 25,000 each: 4 committed, each signed by k_teller1; the rest: 422 over-daily-limit
+1. propose Rs 25,000 instead and execute it unapproved: 422 insufficient-approvals
 1. no witness alerts
-1. member's portal: verified, Rs 43,300
+1. member's portal: verified, Rs 4,43,300
+1. lost to the thief: Rs 1,00,000
 
 #### E8: N−1 colluding signers (a large withdrawal without the board)
 
@@ -298,6 +300,8 @@ _Saakshi:_
 1. member's portal: verified, Rs 50,000
 
 ## 2. Performance against the Spec 06 targets
+
+> **Not measured again in this run.** From the run on 2026-12-25T11:34:53.824Z at commit `4a8a194` (AMD Ryzen 5 8645HS w/ Radeon 760M Graphics × 12, Windows_NT 10.0.26300).
 
 Measured on a synthetic history of **154,301 entries**: 1,000 members over 90 days, plus one busy account with 500 transactions. The history was written through the normal write path (sequencer intake, sealing, replication, cosigning by all three witnesses) in 1573 s, then the real co-hosted server (`start()`, what `pnpm start` runs) was started on those databases in its own process and measured over HTTP.
 

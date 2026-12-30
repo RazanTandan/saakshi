@@ -4,7 +4,7 @@
 
 Saakshi (साक्षी, "witness") is a record-keeping system for Nepal's savings and credit cooperatives. Three independent organisations check and countersign every transaction, so nobody inside a cooperative can change history or release a large sum alone.
 
-I attacked it with 13 scripted scenarios, five runs each. It stopped 10 of the 13 every time. A model of conventional cooperative software, given 12 of the same attacks, stopped none. The three it does not stop are described below, along with the performance targets it missed.
+I attacked it with 13 scripted scenarios, five runs each. It stopped 10 of the 13 every time and capped the loss in another. A model of conventional cooperative software, given 12 of the same attacks, stopped none. What it does not stop is described below, along with the performance targets it missed.
 
 ## The problem
 
@@ -80,16 +80,16 @@ My first version of this idea was a class project using a smart contract and a c
 
 Each attack was run five times, on a fresh ledger each time. The attacker has administrator access to the cooperative's database, plus whatever keys the scenario gives them.
 
-| Attack                                                           | Conventional model | Saakshi     |
-| ---------------------------------------------------------------- | ------------------ | ----------- |
-| Edit or delete a past entry, or change a balance (E1, E2, E6)    | Not stopped        | **Stopped** |
-| Backdate an entry, or reuse a signature (E3, E4)                 | Not stopped        | **Stopped** |
-| Large withdrawal with too few or invented approvers (E5, E8, E9) | Not stopped        | **Stopped** |
-| Show the member one history and the regulator another (E10)      | Not stopped        | **Stopped** |
-| One witness is compromised (E11)                                 | Does not apply     | **Stopped** |
-| Stolen teller key, many small withdrawals (E7)                   | Not stopped        | Not stopped |
-| Teller pockets cash and records nothing (E12)                    | Not stopped        | Not stopped |
-| Every required approver colludes (E13)                           | Not stopped        | Not stopped |
+| Attack                                                           | Conventional model | Saakshi                          |
+| ---------------------------------------------------------------- | ------------------ | -------------------------------- |
+| Edit or delete a past entry, or change a balance (E1, E2, E6)    | Not stopped        | **Stopped**                      |
+| Backdate an entry, or reuse a signature (E3, E4)                 | Not stopped        | **Stopped**                      |
+| Large withdrawal with too few or invented approvers (E5, E8, E9) | Not stopped        | **Stopped**                      |
+| Show the member one history and the regulator another (E10)      | Not stopped        | **Stopped**                      |
+| One witness is compromised (E11)                                 | Does not apply     | **Stopped**                      |
+| Stolen teller key, many small withdrawals (E7)                   | Not stopped        | **Limited** to Rs 1,00,000 a day |
+| Teller pockets cash and records nothing (E12)                    | Not stopped        | Not stopped                      |
+| Every required approver colludes (E13)                           | Not stopped        | Not stopped                      |
 
 The conventional system is my own model of typical software, not a real product. The attacks come from my threat model, so they show that the defences work as designed, not that no other attack exists.
 
@@ -133,7 +133,7 @@ The public demo avoids the problem by staying small and resetting every night. O
 ## What it does not solve
 
 - **Cash that is never recorded.** A member who checks their balance will see it is missing. Nothing else will.
-- **Many small thefts with one stolen key.** There is a limit per withdrawal, but not per day.
+- **All loss from a stolen teller key.** A thief can still take up to the daily limit, Rs 1,00,000, each day until the key is revoked, and nothing raises an alert.
 - **Collusion.** If every required approver agrees, the payment goes through. The regulator has 24 hours to veto it, but must notice it: nothing raises an alert.
 - **A cooperative working with two of the three witnesses**, or a regulator who looks away.
 - **Bad but legal decisions, and getting stolen money back.**
@@ -143,18 +143,18 @@ In the public demo, all three witnesses share one server. It shows how the proto
 ## What I learned
 
 - **Check the statistics first.** [Headlines said](https://myrepublica.nagariknetwork.com/news/parliamentary-probe-committee-says-40-cooperatives-embezzled-rs-87-billion/) 40 cooperatives had embezzled Rs 87 billion. That figure was their total liabilities, not the amount stolen.
-- **Measure, then publish the misses.** The evaluation contradicted my own plan twice: I had expected a stolen key to be contained, and collusion to raise an alert.
+- **Measure, then publish the misses.** The evaluation contradicted my own plan twice: I had expected a stolen key to be contained, and collusion to raise an alert. The first led to a [daily limit](adr/0020-daily-limit-on-direct-withdrawals.md): the same attack that took Rs 5,00,000 now takes Rs 1,00,000. The second is still open.
 - **Rehearse under the real limits.** Running the container at a tenth of a CPU before deploying gave a start-up time of 28 to 37 seconds. My calculation had said 22.
 - **Small assumptions break deployments.** The first live reset failed because of what was most likely a trailing slash in a web address. It failed safely: the job saves a record of the ledger before erasing anything, so nothing was lost.
 
 ## What I would do next
 
-1. Add a daily limit per staff key, and alerts for large approved withdrawals.
+1. Raise alerts for large approved withdrawals, and when someone reaches their daily limit.
 2. Get an independent security review, and a native speaker's review of the Nepali text.
 3. Support field collectors who take deposits offline.
 
 ## How it was built
 
-TypeScript throughout: Node.js, Fastify, PostgreSQL and React, with Ed25519 signatures from the `@noble` libraries. More than 700 automated tests run on every change, along with seven end-to-end browser journeys and a container test under the hosting limits. The design choices are recorded in [19 decision records](adr/README.md).
+TypeScript throughout: Node.js, Fastify, PostgreSQL and React, with Ed25519 signatures from the `@noble` libraries. More than 700 automated tests run on every change, along with seven end-to-end browser journeys and a container test under the hosting limits. The design choices are recorded in [20 decision records](adr/README.md).
 
 I built it with an AI coding assistant, Claude Code, which is credited in the commit history.
