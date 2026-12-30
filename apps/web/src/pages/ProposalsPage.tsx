@@ -171,7 +171,7 @@ export function ProposalsPage() {
             <Link to={`/proposals/${String(p.seq)}`}>{t("proposals.detail", { seq: p.seq })}</Link>{" "}
             <ProposalSummary p={p} />
             <div className="small">
-              {t(`proposals.state.${p.state}`)}
+              <span className={`pill pill-${p.state}`}>{t(`proposals.state.${p.state}`)}</span>
               {p.canApprove && <span className="flag you">{t("proposals.youCanApprove")}</span>}
             </div>
             <Requirements p={p} />

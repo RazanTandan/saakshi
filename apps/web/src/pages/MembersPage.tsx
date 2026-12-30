@@ -151,7 +151,11 @@ export function MembersPage() {
                   <Link to={`/members/${m.id}`}>{m.memberNo}</Link>
                 </td>
                 <td>{m.fullName}</td>
-                <td>{t(`account.status.${m.status}`)}</td>
+                <td>
+                  <span className={`pill pill-${m.status.toLowerCase()}`}>
+                    {t(`account.status.${m.status}`)}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>

@@ -4,6 +4,7 @@ import { App } from "./App.tsx";
 import { createI18n } from "./i18n/index.ts";
 import { EventHub } from "./lib/events.ts";
 import "./styles.css";
+import "./landing.css";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("#root missing from index.html");

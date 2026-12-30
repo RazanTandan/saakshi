@@ -37,7 +37,7 @@ export async function signIn(user: User, username: string): Promise<void> {
     () => {
       const el =
         screen.queryByRole("heading", { name: "Import your key file" }) ??
-        screen.queryByRole("link", { name: /🔑|🔒/ });
+        screen.queryByRole("link", { name: /^(k_\w+|Your signing key)$/ });
       if (el === null) throw new Error("still signing in");
       return el;
     },
@@ -51,7 +51,7 @@ export async function signIn(user: User, username: string): Promise<void> {
     await user.type(within(form).getByLabelText("Password"), passwordOf(username));
     await user.click(within(form).getByRole("button", { name: "Import and encrypt" }));
   }
-  await screen.findByRole("link", { name: `🔑 k_${username}` }, { timeout: 10_000 });
+  await screen.findByRole("link", { name: `k_${username}` }, { timeout: 10_000 });
 }
 
 /** A tiny valid PNG (magic bytes checked by the API). */

@@ -65,7 +65,7 @@ export class Staff {
     });
     await importForm.getByLabel(t("login.password")).fill(password);
     await importForm.getByRole("button", { name: t("key.importButton") }).click();
-    await expect(page.getByRole("link", { name: `🔑 k_${username}` })).toBeVisible();
+    await expect(page.getByRole("link", { name: `k_${username}` })).toBeVisible();
     return s;
   }
 

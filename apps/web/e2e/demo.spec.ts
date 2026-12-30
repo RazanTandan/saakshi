@@ -100,10 +100,10 @@ test("a visitor tries the demo as a teller, a member and the regulator; the rese
   await axe(page);
   await page
     .getByRole("button", {
-      name: t("demo.signInAs", { name: `Sita Teller (${t("role.TELLER")})` }),
+      name: t("demo.signInAs", { name: `Sita Teller ${t("role.TELLER")}` }),
     })
     .click();
-  await expect(page.getByRole("link", { name: "🔑 k_teller1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "k_teller1" })).toBeVisible();
   await expect(page.getByRole("note")).toBeVisible();
 
   // A deposit to a seeded member, witnessed like any other.
@@ -128,11 +128,11 @@ test("a visitor tries the demo as a teller, a member and the regulator; the rese
   // A reload forgets the in-memory key; the demo hands it out again.
   await page.goto("/");
   await page.getByRole("button", { name: t("demo.useKey", { name: "Sita Teller" }) }).click();
-  await expect(page.getByRole("link", { name: "🔑 k_teller1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "k_teller1" })).toBeVisible();
   await page.getByRole("button", { name: t("common.signOut") }).click();
   await page
     .getByRole("link", {
-      name: t("demo.openAs", { name: `Regulator One (${t("role.REGULATOR")})` }),
+      name: t("demo.openAs", { name: `Regulator One ${t("role.REGULATOR")}` }),
     })
     .click();
   await expect(page.getByTestId("who")).toContainText("regulator1", { timeout: 20_000 });
@@ -167,9 +167,9 @@ test("the persona picker in Nepali", async ({ browser }) => {
   await axe(page);
   await page
     .getByRole("button", {
-      name: t("demo.signInAs", { name: `Hari Manager (${t("role.MANAGER")})` }),
+      name: t("demo.signInAs", { name: `Hari Manager ${t("role.MANAGER")}` }),
     })
     .click();
-  await expect(page.getByRole("link", { name: "🔑 k_manager1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "k_manager1" })).toBeVisible();
   await context.close();
 });

@@ -21,7 +21,7 @@ describe("app shell (step 5.3)", () => {
     await user.clear(screen.getByLabelText("Password"));
 
     await signIn(user, "board1");
-    expect(await screen.findByRole("link", { name: "🔑 k_board1" })).toBeDefined();
+    expect(await screen.findByRole("link", { name: "k_board1" })).toBeDefined();
     // Board members approve; they do not handle cash.
     const nav = screen.getByRole("navigation", { name: "main" });
     expect(nav.textContent).toContain("Proposals");
@@ -42,7 +42,7 @@ describe("app shell (step 5.3)", () => {
     await user.type(screen.getByLabelText("Password"), passwordOf("board2"));
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     // Decryption finishes just after the home page appears.
-    expect(await screen.findByRole("link", { name: "🔑 k_board2" })).toBeDefined();
+    expect(await screen.findByRole("link", { name: "k_board2" })).toBeDefined();
   });
 
   it("rejects a key file that belongs to someone else", async () => {
@@ -61,7 +61,7 @@ describe("app shell (step 5.3)", () => {
     // Browsing without a key is allowed; signing pages ask for the key.
     await user.click(screen.getByRole("button", { name: "Back" }));
     await screen.findByRole("heading", { name: /Namaste/ });
-    expect(screen.getByRole("link", { name: /🔒/ })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Your signing key" })).toBeDefined();
   });
 
   it("switches to Nepali, including numbers", async () => {

@@ -3,6 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Health, ProposalView } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
+import { Num } from "../ui/common.tsx";
+import { Icon } from "../ui/icons.tsx";
+import { NAV } from "../ui/Layout.tsx";
+
+/** Shortcuts, for the roles whose menu has them. */
+const ACTIONS = ["deposit", "withdraw", "newMember", "members", "proposals", "cashCount"] as const;
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -24,19 +30,29 @@ export function HomePage() {
   const toApprove = open.data?.items.filter((p) => p.canApprove).length ?? 0;
   const toExecute = ready.data?.items.length ?? 0;
 
+  const h = health.data;
+  const online = h?.witnesses.filter((w) => w.status === "OK").length ?? 0;
+  const actions = ACTIONS.filter((x) =>
+    NAV.some((n) => n.key === `nav.${x}` && n.roles.includes(me.role)),
+  );
+
   return (
     <main className="page">
       <h1>{t("home.welcome", { name: me.displayName })}</h1>
       <ul className="tasks">
         {toApprove > 0 && (
           <li>
-            <Link to="/proposals">{t("home.pendingApprovals", { count: toApprove })}</Link>
+            <Link to="/proposals">
+              {t("home.pendingApprovals", { count: toApprove })}
+              <Icon name="arrow" />
+            </Link>
           </li>
         )}
         {toExecute > 0 && (
           <li>
             <Link to="/proposals?status=ready">
               {t("home.readyToExecute", { count: toExecute })}
+              <Icon name="arrow" />
             </Link>
           </li>
         )}
@@ -44,14 +60,41 @@ export function HomePage() {
           <li className="muted">{t("home.nothing")}</li>
         )}
       </ul>
-      {health.data !== undefined && (
-        <p className="muted">
-          {t("home.ledgerSize", {
-            size: health.data.size,
-            committed: health.data.committedSize,
-          })}
-        </p>
+      {h !== undefined && (
+        <dl className="tiles">
+          <div>
+            <dt>{t("home.entries")}</dt>
+            <dd>
+              <Num value={h.size} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("home.waiting")}</dt>
+            <dd>
+              <Num value={h.size - h.committedSize} />
+            </dd>
+          </div>
+          <div className={online < h.witnesses.length ? "attention" : ""}>
+            <dt>{t("home.witnesses")}</dt>
+            <dd>
+              <Num value={online} /> / <Num value={h.witnesses.length} />
+            </dd>
+          </div>
+        </dl>
       )}
+      <h2>{t("home.start")}</h2>
+      <ul className="actions">
+        {actions.map((x) => (
+          <li key={x}>
+            <Link to={NAV.find((n) => n.key === `nav.${x}`)?.to ?? "/"}>
+              <Icon name={x} />
+              <span>
+                <strong>{t(`nav.${x}`)}</strong> <span className="small">{t(`home.do.${x}`)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

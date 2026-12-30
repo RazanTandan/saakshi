@@ -39,8 +39,8 @@ describe("public demo screens (step 9.4)", () => {
     expect(screen.queryByLabelText("Password")).toBeNull();
     const codes = screen.getAllByRole("listitem").filter((li) => li.querySelector("code"));
     expect(codes).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Sign in as Sita Teller (Teller)" }));
-    await screen.findByRole("link", { name: "🔑 k_teller1" }, SLOW);
+    await user.click(screen.getByRole("button", { name: "Sign in as Sita Teller Teller" }));
+    await screen.findByRole("link", { name: "k_teller1" }, SLOW);
     expect(screen.getByRole("note").textContent).toMatch(BANNER);
     cleanup();
 
@@ -49,7 +49,7 @@ describe("public demo screens (step 9.4)", () => {
     await again.user.click(
       await screen.findByRole("button", { name: "Use the demo key for Sita Teller" }, SLOW),
     );
-    await screen.findByRole("link", { name: "🔑 k_teller1" }, SLOW);
+    await screen.findByRole("link", { name: "k_teller1" }, SLOW);
   });
 
   it("opens the oversight app as the persona named in its link", async () => {

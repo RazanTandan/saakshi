@@ -25,6 +25,7 @@ import {
 import { signIntent, type Signer } from "../lib/signer.ts";
 import { DemoBanner } from "../ui/DemoBanner.tsx";
 import { DateTime, Field, LanguageSwitch, Loading, Money, shortRef } from "../ui/format.tsx";
+import { Mark } from "../ui/icons.tsx";
 import {
   asProposal,
   deliverVeto,
@@ -139,11 +140,14 @@ function Oversight({
   return (
     <div className="oversight">
       <header className="topbar">
-        <strong>{t("oversight.title")}</strong>
+        <strong className="brand">
+          <Mark />
+          {t("oversight.title")}
+        </strong>
         {session !== null && (
           <div className="who">
             <span data-testid="who">
-              {session.who.personId} · {t(`role.${session.who.role}`)} · 🔑 {session.who.keyId}
+              {session.who.personId} · {t(`role.${session.who.role}`)} · {session.who.keyId}
             </span>
             <button
               type="button"
@@ -159,7 +163,6 @@ function Oversight({
         <LanguageSwitch />
       </header>
       <DemoBanner demo={demo.data} />
-      <p className="demo-note">{t("common.synthetic")}</p>
       <main className="page">
         {config.isPending && <Loading />}
         {config.isError && (
@@ -201,6 +204,7 @@ function Oversight({
           </>
         )}
       </main>
+      <p className="demo-note">{t("common.synthetic")}</p>
     </div>
   );
 }
@@ -539,25 +543,39 @@ function Dashboard({
       {s === undefined ? (
         <Loading />
       ) : (
-        <dl className="facts" data-testid="summary">
-          <dt>{t("oversight.ledgerSize")}</dt>
-          <dd>{s.size}</dd>
-          <dt>{t("oversight.accounts")}</dt>
-          <dd>{s.accounts}</dd>
-          <dt>{t("oversight.deposits")}</dt>
-          <dd>
-            <Money paisa={s.totalBalancesPaisa} />
-          </dd>
-          <dt>{t("oversight.loans")}</dt>
-          <dd>
-            <Money paisa={s.loansOutstandingPaisa} />
-          </dd>
-          <dt>{t("oversight.openProposals")}</dt>
-          <dd>{s.openProposals}</dd>
-          <dt>{t("oversight.flagged")}</dt>
-          <dd data-testid="flagged-count">{s.flaggedOpenProposals}</dd>
-          <dt>{t("oversight.alertCount")}</dt>
-          <dd>{s.alerts}</dd>
+        <dl className="tiles" data-testid="summary">
+          <div>
+            <dt>{t("oversight.ledgerSize")}</dt>
+            <dd>{s.size}</dd>
+          </div>
+          <div>
+            <dt>{t("oversight.accounts")}</dt>
+            <dd>{s.accounts}</dd>
+          </div>
+          <div>
+            <dt>{t("oversight.deposits")}</dt>
+            <dd>
+              <Money paisa={s.totalBalancesPaisa} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("oversight.loans")}</dt>
+            <dd>
+              <Money paisa={s.loansOutstandingPaisa} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("oversight.openProposals")}</dt>
+            <dd>{s.openProposals}</dd>
+          </div>
+          <div className={s.flaggedOpenProposals > 0 ? "attention" : ""}>
+            <dt>{t("oversight.flagged")}</dt>
+            <dd data-testid="flagged-count">{s.flaggedOpenProposals}</dd>
+          </div>
+          <div className={s.alerts > 0 ? "attention" : ""}>
+            <dt>{t("oversight.alertCount")}</dt>
+            <dd>{s.alerts}</dd>
+          </div>
         </dl>
       )}
 

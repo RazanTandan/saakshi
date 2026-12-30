@@ -6,8 +6,9 @@ import { LanguageSwitch } from "./format.tsx";
 import type { Health, StaffRole } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
 import { DemoBanner } from "./DemoBanner.tsx";
+import { Icon, Mark, type IconName } from "./icons.tsx";
 
-const NAV: { to: string; key: string; roles: StaffRole[] }[] = [
+export const NAV: { to: string; key: `nav.${IconName}`; roles: StaffRole[] }[] = [
   { to: "/", key: "nav.home", roles: ["TELLER", "MANAGER", "BOARD"] },
   { to: "/members", key: "nav.members", roles: ["TELLER", "MANAGER", "BOARD"] },
   { to: "/members/new", key: "nav.newMember", roles: ["TELLER", "MANAGER"] },
@@ -17,6 +18,8 @@ const NAV: { to: string; key: string; roles: StaffRole[] }[] = [
   { to: "/proposals", key: "nav.proposals", roles: ["TELLER", "MANAGER", "BOARD"] },
   { to: "/staff-keys", key: "nav.staffKeys", roles: ["MANAGER"] },
 ];
+
+export const iconOf = (key: `nav.${IconName}`): IconName => key.slice(4) as IconName;
 
 /** Read-only mode, missing witness quorum and lost connection, checked every 10 s. */
 function Banners() {
@@ -55,33 +58,41 @@ export function Layout() {
   if (me === null) return null;
   return (
     <div className="shell">
-      <header className="topbar">
+      <header className="sidebar">
         <Link to="/" className="brand">
+          <Mark />
           {t("common.appName")}
         </Link>
         <nav aria-label="main">
           {NAV.filter((n) => n.roles.includes(me.role)).map((n) => (
             <NavLink key={n.to} to={n.to} end>
+              <Icon name={iconOf(n.key)} />
               {t(n.key)}
             </NavLink>
           ))}
         </nav>
         <div className="who">
-          <span>
-            {me.displayName} · {t(`role.${me.role}`)}
-          </span>
+          <p>
+            <strong>{me.displayName}</strong>
+            <span>{t(`role.${me.role}`)}</span>
+          </p>
           <Link to="/key" className={signer === null ? "key-state locked" : "key-state"}>
-            {signer === null ? `🔒 ${t("key.title")}` : `🔑 ${me.keyId ?? ""}`}
+            <Icon name={signer === null ? "lock" : "staffKeys"} />
+            {signer === null ? t("key.title") : (me.keyId ?? "")}
           </Link>
-          <LanguageSwitch />
-          <button type="button" className="link-button" onClick={() => void logout()}>
-            {t("common.signOut")}
-          </button>
+          <div className="who-actions">
+            <LanguageSwitch />
+            <button type="button" className="link-button" onClick={() => void logout()}>
+              {t("common.signOut")}
+            </button>
+          </div>
         </div>
       </header>
-      <Banners />
-      <p className="demo-note">{t("common.synthetic")}</p>
-      <Outlet />
+      <div className="content">
+        <Banners />
+        <Outlet />
+        <p className="demo-note">{t("common.synthetic")}</p>
+      </div>
     </div>
   );
 }

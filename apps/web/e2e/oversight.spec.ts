@@ -310,13 +310,13 @@ test("an approver is rotated: old key revoked at once, new key added after its t
 
   // board2's browser: reloading picks up the new key, locked; unlock it with the password.
   await b2.reload();
-  await b2.getByRole("link", { name: `🔒 ${t("key.title")}` }).click();
+  await b2.getByRole("link", { name: t("key.title") }).click();
   const unlock = b2.locator("form", {
     has: b2.getByRole("heading", { name: t("key.unlockTitle") }),
   });
   await unlock.getByLabel(t("login.password")).fill(net.passwordOf("board2"));
   await unlock.getByRole("button", { name: t("key.unlock") }).click();
-  await expect(b2.getByRole("link", { name: `🔑 ${newKeyId}` })).toBeVisible();
+  await expect(b2.getByRole("link", { name: newKeyId })).toBeVisible();
   await b2
     .getByRole("navigation")
     .getByRole("link", { name: t("nav.proposals") })

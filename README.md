@@ -101,4 +101,4 @@ See the [runbook](docs/runbook.md) for modes, environment variables and incident
 
 ## License
 
-MIT
+MIT. The bundled Mukta font is under the [SIL Open Font License](apps/web/src/assets/fonts/OFL.txt).

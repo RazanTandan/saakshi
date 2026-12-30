@@ -10,6 +10,7 @@ import { accountRefFromSecret, parseCardInput } from "@saakshi/shared";
 import { fetchDemo, type DemoInfo } from "../lib/demo.ts";
 import { DemoBanner } from "../ui/DemoBanner.tsx";
 import { DateTime, Field, LanguageSwitch, Loading, Money, Num } from "../ui/format.tsx";
+import { Mark } from "../ui/icons.tsx";
 import { scanWithCamera } from "./scan.ts";
 import {
   FetchError,
@@ -112,11 +113,13 @@ function Portal({
   return (
     <div className="portal">
       <header className="topbar">
-        <strong>{t("common.appName")}</strong>
+        <strong className="brand">
+          <Mark />
+          {t("common.appName")}
+        </strong>
         <LanguageSwitch />
       </header>
       <DemoBanner demo={demo} />
-      <p className="banner banner-info demo">{t("common.synthetic")}</p>
       <main className="page narrow">
         <h1>{t("portal.title")}</h1>
         {config === null && <Loading />}
@@ -151,13 +154,14 @@ function Portal({
                     <ul>
                       {demo.cards.map((c) => (
                         <li key={c.fallbackCode}>
-                          {t("demo.cardOf", { name: c.fullName })}: <code>{c.fallbackCode}</code>
+                          <span>{t("demo.cardOf", { name: c.fullName })}</span>
+                          <code>{c.fallbackCode}</code>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                <form onSubmit={onSubmit} noValidate>
+                <form className="card" onSubmit={onSubmit} noValidate>
                   <Field label={t("portal.code")} hint={t("portal.codeHint")}>
                     <input
                       value={code}
@@ -197,6 +201,7 @@ function Portal({
           </>
         )}
       </main>
+      <p className="demo-note">{t("common.synthetic")}</p>
     </div>
   );
 }
@@ -349,7 +354,7 @@ function Account({ view }: { view: AccountView }) {
       </h2>
       {view.status === "NONE" && <p>{t("portal.noneHint")}</p>}
       {(view.status === "OPEN" || view.status === "CLOSED") && (
-        <dl className="facts">
+        <dl className="facts big">
           <dt>{t("account.balance")}</dt>
           <dd data-testid="portal-balance">
             <Money paisa={view.balance} />

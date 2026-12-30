@@ -21,7 +21,7 @@ export const en = {
     optional: "optional",
     seq: "Entry #{{seq}}",
     unknownError: "Something went wrong: {{message}}",
-    synthetic: "Portfolio demo with synthetic data only.",
+    synthetic: "Concept project. All data is made up; this is not a real service.",
   },
   banner: {
     readOnly:
@@ -97,7 +97,18 @@ export const en = {
     readyToExecute_one: "{{count}} approved proposal is ready to execute.",
     readyToExecute_other: "{{count}} approved proposals are ready to execute.",
     nothing: "Nothing needs your attention.",
-    ledgerSize: "Ledger: {{size}} entries, {{committed}} witnessed",
+    entries: "Entries on the ledger",
+    waiting: "Waiting for witnesses",
+    witnesses: "Witnesses online",
+    start: "Start something",
+    do: {
+      deposit: "Record cash paid in",
+      withdraw: "Pay out, or ask for approval",
+      newMember: "Open an account and print a card",
+      members: "Find a member and their account",
+      proposals: "See what needs signatures",
+      cashCount: "Count the vault",
+    },
   },
   members: {
     searchLabel: "Search members",
@@ -447,6 +458,7 @@ export const en = {
     intro:
       "Pick a person. Each signs with their own key, which this demo hands out; in a real cooperative a key never leaves its owner's device.",
     staffHeading: "Cooperative staff",
+    staffHint: "They run the counter: deposits, withdrawals, loans and approvals.",
     oversightHeading: "Regulator, auditor and governors",
     oversightHint:
       "They use the oversight app, served by their own witness, not by the cooperative.",
