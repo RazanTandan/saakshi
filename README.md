@@ -6,6 +6,8 @@
 
 > 🚧 **Status:** Milestones 1–8 done: Merkle log and checkpoints, deterministic rules engine, witness service, the sequencer API, the staff web app (English and Nepali, every entry signed in the browser), the member portal (verifies a member's balance in the browser from two witnesses, even with the coop's API stopped), and loans with related-party and exposure flags, the regulator's oversight app (served by the regulator's own witness, with vetoes) staff key rotation by two governors, an evaluation harness ([results](eval/results.md)), and a $0 public demo set-up (persona sign-in, nightly reset; [ADR-0017](docs/adr/0017-public-demo-deployment.md)). Portfolio project with synthetic data only.
 
+**[Try the live demo](https://saakshi-q3im.onrender.com)** · **[Read the case study](docs/case-study.md)**
+
 ## The problem
 
 Nepal's cooperative crisis left about **60,000 depositors** unable to get their savings back. Police recorded **Rs 11.68 bn in cooperative fraud across 101 cases in FY 2023/24 alone**. A recurring pattern: a few insiders controlled both the money **and the records**, so fraud surfaced only years later, at collapse. Sources: [Nepal News explainer](https://english.nepalnews.com/s/explainers/nepals-cooperative-scam-billions-embezzled-lives-ruined-reforms-stalled/), [The Kathmandu Post, 27 Apr 2026](https://kathmandupost.com/money/2026/04/27/nepal-sets-up-recovery-mechanism-for-troubled-cooperatives); Nepal Police figures as compiled in [Lohani (2025), JAAR 12(1)](https://doi.org/10.3126/jaar.v12i1.85153).
@@ -92,6 +94,7 @@ See the [runbook](docs/runbook.md) for modes, environment variables and incident
 
 ## Documentation
 
+- [Case study](docs/case-study.md): the problem, the design, the measured results and the limits
 - [Architecture Decision Records](docs/adr/README.md)
 - [Runbook](docs/runbook.md)
 - API contract: [apps/api/openapi.json](apps/api/openapi.json) (OpenAPI 3.1)
