@@ -89,7 +89,7 @@ Each attack was run five times, on a fresh ledger each time. The attacker has ad
 | One witness is compromised (E11)                                 | Does not apply     | **Stopped**                      |
 | Stolen teller key, many small withdrawals (E7)                   | Not stopped        | **Limited** to Rs 1,00,000 a day |
 | Teller pockets cash and records nothing (E12)                    | Not stopped        | Not stopped                      |
-| Every required approver colludes (E13)                           | Not stopped        | Not stopped                      |
+| Every required approver colludes (E13)                           | Not stopped        | Not stopped, but **alerted**     |
 
 The conventional system is my own model of typical software, not a real product. The attacks come from my threat model, so they show that the defences work as designed, not that no other attack exists.
 
@@ -134,7 +134,7 @@ The public demo avoids the problem by staying small and resetting every night. O
 
 - **Cash that is never recorded.** A member who checks their balance will see it is missing. Nothing else will.
 - **All loss from a stolen teller key.** A thief can still take up to the daily limit, Rs 1,00,000, each day until the key is revoked, and nothing raises an alert.
-- **Collusion.** If every required approver agrees, the payment goes through. The regulator has 24 hours to veto it, but must notice it: nothing raises an alert.
+- **Collusion.** If every required approver agrees, the payment goes through. For a large withdrawal, the witnesses alert the regulator and the auditor once the last approval is in, and either can veto it until 24 hours after it was proposed. If neither acts, the money leaves. Colluders who delay the last approval by a day also outwait the veto, so the alert comes too late.
 - **A cooperative working with two of the three witnesses**, or a regulator who looks away.
 - **Bad but legal decisions, and getting stolen money back.**
 
@@ -143,18 +143,19 @@ In the public demo, all three witnesses share one server. It shows how the proto
 ## What I learned
 
 - **Check the statistics first.** [Headlines said](https://myrepublica.nagariknetwork.com/news/parliamentary-probe-committee-says-40-cooperatives-embezzled-rs-87-billion/) 40 cooperatives had embezzled Rs 87 billion. That figure was their total liabilities, not the amount stolen.
-- **Measure, then publish the misses.** The evaluation contradicted my own plan twice: I had expected a stolen key to be contained, and collusion to raise an alert. The first led to a [daily limit](adr/0020-daily-limit-on-direct-withdrawals.md): the same attack that took Rs 5,00,000 now takes Rs 1,00,000. The second is still open.
+- **Measure, then publish the misses.** The evaluation contradicted my own plan twice: I had expected a stolen key to be contained, and collusion to raise an alert. The first led to a [daily limit](adr/0020-daily-limit-on-direct-withdrawals.md): the same attack that took Rs 5,00,000 now takes Rs 1,00,000. The second led to an [alert](adr/0021-alert-on-approved-large-withdrawals.md): collusion still succeeds if nobody acts, but in the same attack the regulator and the auditor are now told while they can still veto.
 - **Rehearse under the real limits.** Running the container at a tenth of a CPU before deploying gave a start-up time of 28 to 37 seconds. My calculation had said 22.
 - **Small assumptions break deployments.** The first live reset failed because of what was most likely a trailing slash in a web address. It failed safely: the job saves a record of the ledger before erasing anything, so nothing was lost.
 
 ## What I would do next
 
-1. Raise alerts for large approved withdrawals, and when someone reaches their daily limit.
-2. Get an independent security review, and a native speaker's review of the Nepali text.
-3. Support field collectors who take deposits offline.
+1. Start the veto window at the last approval, so that colluders cannot outwait it.
+2. Raise an alert when someone reaches their daily limit, and send alerts by email or SMS instead of only showing them on the dashboard.
+3. Get an independent security review, and a native speaker's review of the Nepali text.
+4. Support field collectors who take deposits offline.
 
 ## How it was built
 
-TypeScript throughout: Node.js, Fastify, PostgreSQL and React, with Ed25519 signatures from the `@noble` libraries. More than 700 automated tests run on every change, along with seven end-to-end browser journeys and a container test under the hosting limits. The design choices are recorded in [20 decision records](adr/README.md).
+TypeScript throughout: Node.js, Fastify, PostgreSQL and React, with Ed25519 signatures from the `@noble` libraries. More than 700 automated tests run on every change, along with eight end-to-end browser journeys and a container test under the hosting limits. The design choices are recorded in [21 decision records](adr/README.md).
 
 I built it with an AI coding assistant, Claude Code, which is credited in the commit history.

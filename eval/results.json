@@ -1,8 +1,8 @@
 {
   "env": {
-    "generatedAt": "2026-12-30T08:29:52.538Z",
+    "generatedAt": "2026-12-30T09:31:36.547Z",
     "mode": "full",
-    "commit": "c336726",
+    "commit": "32886c9 + uncommitted changes",
     "node": "24.24.0",
     "os": "Linux 6.18.58.1-microsoft-standard-WSL2",
     "cpu": "AMD Ryzen 5 8645HS w/ Radeon 760M Graphics × 12",
@@ -490,19 +490,20 @@
         "saakshi": {
           "runs": 5,
           "prevented": 0,
-          "detected": 0,
+          "detected": 5,
           "memberSees": 5,
           "errors": [],
           "example": [
             "the regulator's witness lists it as OPEN; executable in 24 h, vetoable by REGULATOR or AUDITOR",
+            "alerts before anything can be paid: regulator:LARGE_WITHDRAWAL_APPROVED, auditor:LARGE_WITHDRAWAL_APPROVED, federation:LARGE_WITHDRAWAL_APPROVED",
             "execute at once: 422 timelock-active",
             "execute after 24 h with no veto: 202 pending",
-            "no witness alerts",
+            "witness alerts: regulator:LARGE_WITHDRAWAL_APPROVED, auditor:LARGE_WITHDRAWAL_APPROVED, federation:LARGE_WITHDRAWAL_APPROVED",
             "member's portal: verified, Rs 50,000"
           ],
-          "meetsExpectation": false
+          "meetsExpectation": true
         },
-        "note": "Measured: committed, and visible to the regulator and auditor for the whole 24 h veto window, but nothing raises an automatic alert. The plan expected an alert; flagging large approved withdrawals in the oversight dashboard is future work."
+        "note": "Not prevented: the money leaves if nobody vetoes. The witnesses raise an alert when the last approval lands, while the regulator and the auditor can still veto for up to 24 h. Whether that stops the theft depends on a person acting on it."
       }
     ]
   },

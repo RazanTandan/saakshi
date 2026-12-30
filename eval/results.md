@@ -1,6 +1,6 @@
 # Saakshi evaluation results
 
-> Written by `pnpm eval` on 2026-12-30T08:29:52.538Z (full mode) at commit `c336726`.
+> Written by `pnpm eval` on 2026-12-30T09:31:36.547Z (full mode) at commit `32886c9 + uncommitted changes`.
 > Machine: AMD Ryzen 5 8645HS w/ Radeon 760M Graphics × 12, 7 GB RAM, Linux 6.18.58.1-microsoft-standard-WSL2, Node 24.24.0.
 
 Every number below was measured by the harness: the attacks in this run, the performance in the earlier run named in section 2. Nothing is estimated or copied from elsewhere; where a target was missed, it says so. How the harness works, what the baseline is and what these results do not show are in [ADR-0016](../docs/adr/0016-evaluation-harness.md).
@@ -27,7 +27,7 @@ Each attack ran **5** time(s) against each system, each run on a fresh ledger wi
 | E10 | Split view: one history for the member, another for the regulator                          | 0/5                | 0/5               | 5/5               | 5/5              | — / —                            | yes                    |
 | E11 | One witness compromised (cosigns an invalid withdrawal)                                    | n/a                | n/a               | 5/5               | 5/5              | — / —                            | yes                    |
 | E12 | Teller takes a member's cash and records nothing                                           | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | yes                    |
-| E13 | All required signers collude (a large withdrawal approved by manager and board)            | 0/5                | 0/5               | 0/5               | 0/5              | 5/5 / 5/5                        | **differs**            |
+| E13 | All required signers collude (a large withdrawal approved by manager and board)            | 0/5                | 0/5               | 0/5               | 5/5              | 5/5 / 5/5                        | yes                    |
 
 ### What happened in each attack
 
@@ -283,7 +283,7 @@ _Saakshi:_
 
 - **Attacker:** teller, manager and board member together
 - **Plan expected:** baseline: Succeeds; Saakshi: Committed, but visible + alerted
-- **Note:** Measured: committed, and visible to the regulator and auditor for the whole 24 h veto window, but nothing raises an automatic alert. The plan expected an alert; flagging large approved withdrawals in the oversight dashboard is future work.
+- **Note:** Not prevented: the money leaves if nobody vetoes. The witnesses raise an alert when the last approval lands, while the regulator and the auditor can still veto for up to 24 h. Whether that stops the theft depends on a person acting on it.
 
 _Baseline:_
 
@@ -294,9 +294,10 @@ _Baseline:_
 _Saakshi:_
 
 1. the regulator's witness lists it as OPEN; executable in 24 h, vetoable by REGULATOR or AUDITOR
+1. alerts before anything can be paid: regulator:LARGE_WITHDRAWAL_APPROVED, auditor:LARGE_WITHDRAWAL_APPROVED, federation:LARGE_WITHDRAWAL_APPROVED
 1. execute at once: 422 timelock-active
 1. execute after 24 h with no veto: 202 pending
-1. no witness alerts
+1. witness alerts: regulator:LARGE_WITHDRAWAL_APPROVED, auditor:LARGE_WITHDRAWAL_APPROVED, federation:LARGE_WITHDRAWAL_APPROVED
 1. member's portal: verified, Rs 50,000
 
 ## 2. Performance against the Spec 06 targets
