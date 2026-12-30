@@ -542,8 +542,7 @@ const E13: Attack = {
   attacker: "teller, manager and board member together",
   expected: { baseline: "Succeeds", saakshi: "Committed, but visible + alerted" },
   expect: { baseline: { prevented: false }, saakshi: { prevented: false, detected: true } },
-  differsFromPlan: true,
-  note: "Measured: committed, and visible to the regulator and auditor for the whole 24 h veto window, but nothing raises an automatic alert. The plan expected an alert; flagging large approved withdrawals in the oversight dashboard is future work.",
+  note: "Not prevented: the money leaves if nobody vetoes. The witnesses raise an alert when the last approval lands, while the regulator and the auditor can still veto for up to 24 h. Whether that stops the theft depends on a person acting on it.",
   baseline: (rng) =>
     withLedger(async (db) => {
       const ev: string[] = [];
@@ -582,6 +581,10 @@ const E13: Attack = {
           ? "the proposal is not listed by the regulator's witness"
           : `the regulator's witness lists it as OPEN; executable in ${String(Math.round((seen.eta - lab.nowMs) / 3_600_000))} h, vetoable by ${seen.vetoBy.join(" or ")}`,
       );
+      const early = await newAlerts(lab, before);
+      ev.push(
+        `alerts before anything can be paid: ${early.length === 0 ? "none" : early.join(", ")}`,
+      );
       ev.push(
         `execute at once: ${said(await lab.submit("teller1", "EXECUTE", { proposalSeq: p }))}`,
       );
@@ -595,7 +598,7 @@ const E13: Attack = {
       const held = lab.balance(ref, "regulator");
       return {
         prevented: held === BigInt(npr(rupees + 50_000)),
-        detected: alerted,
+        detected: alerted && early.length > 0,
         memberSees: shown !== null && shown !== BigInt(npr(rupees + 50_000)),
         evidence: ev,
       };

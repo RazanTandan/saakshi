@@ -380,6 +380,10 @@ export const en = {
     difference: "Difference",
     alerts: "Alerts",
     noAlerts: "No alerts.",
+    largeApproved: "Large withdrawal fully approved",
+    approvedBy: "Proposed by {{proposer}}; approved by {{approvers}}.",
+    stillVetoable: "Review it: it can be vetoed until",
+    vetoClosed: "The veto window has closed; it can now be paid out.",
     severity: {
       info: "Information",
       warning: "Warning",

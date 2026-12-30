@@ -188,3 +188,12 @@ export async function deliverVeto(
 export function signVeto(signer: Signer, proposalSeq: number, reasonCode: string): SignedIntent {
   return signIntent(signer, "VETO", { proposalSeq, reasonCode });
 }
+
+/** The evidence of a LARGE_WITHDRAWAL_APPROVED alert (ADR-0021). */
+export interface LargeWithdrawal {
+  proposalSeq: number;
+  amountPaisa: string;
+  proposedBy: string;
+  approvedBy: string[];
+  vetoUntil: string;
+}

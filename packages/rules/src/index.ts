@@ -13,7 +13,7 @@ export {
   type ViewProposal,
   type ViewProposalStatus,
 } from "./account-view.ts";
-export { canApprove, isReady, loanFlags } from "./proposals.ts";
+export { canApprove, isFullyApproved, isReady, loanFlags } from "./proposals.ts";
 export { replay, type ReplayStep, type ReplayResult } from "./replay.ts";
 export {
   activeHolds,

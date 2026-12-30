@@ -37,6 +37,7 @@ import {
   sequencerApi,
   signVeto,
   type Alert,
+  type LargeWithdrawal,
   type Endpoints,
   type FetchJson,
   type Identity,
@@ -579,6 +580,22 @@ function Dashboard({
         </dl>
       )}
 
+      <h2>{t("oversight.alerts")}</h2>
+      {(alerts.data ?? []).length === 0 ? (
+        <p className="muted">{t("oversight.noAlerts")}</p>
+      ) : (
+        <ul data-testid="alerts">
+          {(alerts.data ?? []).map((a) => (
+            <AlertItem
+              key={a.id}
+              a={a}
+              proposals={proposals.data ?? []}
+              now={proposals.dataUpdatedAt}
+            />
+          ))}
+        </ul>
+      )}
+
       <h2>{t("oversight.proposals")}</h2>
       {proposals.isPending && <Loading />}
       {proposals.isSuccess && open.length === 0 && <p className="muted">{t("proposals.empty")}</p>}
@@ -628,21 +645,42 @@ function Dashboard({
           </tbody>
         </table>
       )}
-
-      <h2>{t("oversight.alerts")}</h2>
-      {(alerts.data ?? []).length === 0 ? (
-        <p className="muted">{t("oversight.noAlerts")}</p>
-      ) : (
-        <ul data-testid="alerts">
-          {(alerts.data ?? []).map((a) => (
-            <li key={a.id} className={`alert alert-${a.severity}`}>
-              <strong>{a.type}</strong> · {t(`oversight.severity.${a.severity}`)} ·{" "}
-              <DateTime value={a.at} />
-            </li>
-          ))}
-        </ul>
-      )}
     </>
+  );
+}
+
+function AlertItem({ a, proposals, now }: { a: Alert; proposals: WitnessProposal[]; now: number }) {
+  const { t } = useTranslation();
+  const large = a.type === "LARGE_WITHDRAWAL_APPROVED" ? (a.evidence as LargeWithdrawal) : null;
+  const p = large === null ? undefined : proposals.find((x) => x.seq === large.proposalSeq);
+  return (
+    <li className={`alert alert-${a.severity}`}>
+      <strong>{large === null ? a.type : t("oversight.largeApproved")}</strong> ·{" "}
+      {t(`oversight.severity.${a.severity}`)} · <DateTime value={a.at} />
+      {large !== null && (
+        <>
+          <br />
+          {t("proposals.detail", { seq: large.proposalSeq })} · <Money paisa={large.amountPaisa} />
+          <br />
+          {t("oversight.approvedBy", {
+            proposer: large.proposedBy,
+            approvers: large.approvedBy.join(", "),
+          })}
+          <br />
+          {p?.status === "OPEN" ? (
+            now < Date.parse(large.vetoUntil) ? (
+              <a href={`#proposal-${String(p.seq)}`}>
+                {t("oversight.stillVetoable")} <DateTime value={large.vetoUntil} />
+              </a>
+            ) : (
+              t("oversight.vetoClosed")
+            )
+          ) : (
+            p !== undefined && t(`portal.proposalStatus.${p.status}`)
+          )}
+        </>
+      )}
+    </li>
   );
 }
 
@@ -767,7 +805,11 @@ function ProposalCard({
   const done = action.state.phase === "done" && action.state.outcome.status === "committed";
 
   return (
-    <li className="card" aria-label={t("proposals.detail", { seq: p.seq })}>
+    <li
+      className="card"
+      id={`proposal-${String(p.seq)}`}
+      aria-label={t("proposals.detail", { seq: p.seq })}
+    >
       <p>
         <strong>{t("proposals.detail", { seq: p.seq })}</strong> ·{" "}
         <strong>{t(`proposals.action.${p.action.type}`)}</strong>{" "}

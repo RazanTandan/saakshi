@@ -13,6 +13,7 @@ import {
   accountsTouched,
   applyEntry,
   initialState,
+  isFullyApproved,
   isLive,
   proposalAccounts,
   stateHash,
@@ -43,7 +44,7 @@ import {
   type Hash,
   type SignedCheckpoint,
 } from "@saakshi/tlog";
-import type { CheckpointRow, EntryRow, Severity, Store } from "./store.ts";
+import type { CheckpointRow, EntryRow, NewAlert, Severity, Store } from "./store.ts";
 
 export const MAX_BATCH = 500;
 export const LAG_ALERT_MS = 5 * 60_000;
@@ -92,6 +93,29 @@ interface PeerHead {
   json: unknown;
   firstLagAt: number | null;
   lagAlerted: boolean;
+}
+
+/**
+ * ADR-0021: the last approval of a withdrawal large enough to be vetoed. Everyone inside the
+ * cooperative has now agreed, so only the outside veto is left; tell its holders while it is open.
+ * Called right after an accepted APPROVE: a further one is refused, so this fires once.
+ */
+function largeWithdrawalApproved(state: State, proposalSeq: number): NewAlert | null {
+  const p = state.proposals.get(proposalSeq);
+  if (p?.action.type !== "WITHDRAWAL" || p.vetoBy.length === 0 || !isFullyApproved(p)) return null;
+  return {
+    type: "LARGE_WITHDRAWAL_APPROVED",
+    severity: "warning",
+    evidence: {
+      proposalSeq,
+      accountRef: p.action.accountRef,
+      amountPaisa: p.action.amountPaisa.toString(),
+      proposedBy: p.proposerKey,
+      approvedBy: p.approvals.map((a) => a.keyId),
+      vetoBy: p.vetoBy,
+      vetoUntil: iso(p.eta),
+    },
+  };
 }
 
 interface PendingVeto {
@@ -505,6 +529,7 @@ export class Witness {
     const next = structuredClone(this.state);
     const accountIndex: { accountRef: string; seq: number }[] = [];
     const sequencedVetoes: number[] = [];
+    const alerts: NewAlert[] = [];
     for (const [i, e] of entries.entries()) {
       const seq = mySize + i;
       const signed = (e as { signed?: { kind?: unknown; body?: unknown } }).signed;
@@ -544,6 +569,10 @@ export class Witness {
       if (kind === "PROPOSE") for (const a of proposalAccounts(next, seq, next)) touched.add(a);
       for (const accountRef of touched) accountIndex.push({ accountRef, seq });
       if (kind === "VETO" && typeof proposalSeq === "number") sequencedVetoes.push(proposalSeq);
+      if (kind === "APPROVE" && typeof proposalSeq === "number") {
+        const alert = largeWithdrawalApproved(next, proposalSeq);
+        if (alert !== null) alerts.push(alert);
+      }
     }
     // 9. Persist, then cosign and swap in.
     const cosignedAt = iso(this.clock());
@@ -578,6 +607,7 @@ export class Witness {
         committed: false,
       })),
       sequencedVetoes,
+      alerts,
       genesisHash,
     });
     for (const h of segments) {

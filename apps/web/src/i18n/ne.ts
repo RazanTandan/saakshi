@@ -377,6 +377,10 @@ export const ne: Messages = {
     difference: "फरक",
     alerts: "सतर्कताहरू",
     noAlerts: "कुनै सतर्कता छैन।",
+    largeApproved: "ठूलो निकासी पूरै स्वीकृत भयो",
+    approvedBy: "प्रस्ताव गर्ने: {{proposer}}; स्वीकृत गर्ने: {{approvers}}।",
+    stillVetoable: "हेर्नुहोस्: यसलाई रोक्न सकिने अवधि",
+    vetoClosed: "रोक्न सकिने अवधि सकियो; अब भुक्तानी हुन सक्छ।",
     severity: {
       info: "जानकारी",
       warning: "चेतावनी",

@@ -229,6 +229,46 @@ describe("oversight app (step 7.5)", () => {
     },
   );
 
+  it(
+    "a large withdrawal: the regulator is alerted at the last approval, and can still veto it",
+    { timeout: 90_000 },
+    async () => {
+      const teller = await StaffApi.signIn("teller1");
+      const manager = await StaffApi.signIn("manager1");
+      const accountRef = borrower.accountRef;
+      await teller.sign("DEPOSIT", { accountRef, amountPaisa: "50000000", channel: "COUNTER" });
+      const seq = await teller.sign("PROPOSE", {
+        action: { type: "WITHDRAWAL", accountRef, amountPaisa: "40000000" },
+      });
+      await manager.sign("APPROVE", { proposalSeq: seq });
+      await board.sign("APPROVE", { proposalSeq: seq });
+      await witnessSees(seq);
+
+      const user = await renderOversight();
+      await importKey(user, "regulator1");
+      const list = await screen.findByTestId("alerts", {}, SLOW);
+      const alert = (
+        await within(list).findByText(new RegExp(`Proposal #${String(seq)}\\b`))
+      ).closest("li");
+      if (alert === null) throw new Error("no alert");
+      expect(alert.textContent).toContain("Large withdrawal fully approved");
+      expect(alert.textContent).toContain("Rs 4,00,000");
+      expect(alert.textContent).toMatch(
+        /Proposed by \S*teller1; approved by \S*manager1, \S*board1\./,
+      );
+      const c = await card(seq);
+      const link = within(alert).getByRole("link", { name: /it can be vetoed until/ });
+      expect(link.getAttribute("href")).toBe(`#${c.id}`);
+
+      await user.click(within(c).getByRole("button", { name: "Veto" }));
+      await within(c).findByText("✅ Witnessed", { exact: false }, SLOW);
+      await waitFor(() => {
+        expect(alert.textContent).toContain("Vetoed");
+        expect(within(alert).queryByRole("link")).toBeNull();
+      }, SLOW);
+    },
+  );
+
   it("a standalone witness: asks for its operator token first, and again once it changes", async () => {
     // This network is co-hosted (no token), so a standalone witness's checks are put in front.
     let token = "first-token";

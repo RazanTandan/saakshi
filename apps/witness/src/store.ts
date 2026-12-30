@@ -54,6 +54,12 @@ export interface AlertRow {
   acknowledged: boolean;
 }
 
+export interface NewAlert {
+  type: string;
+  severity: Severity;
+  evidence: unknown;
+}
+
 export interface Batch {
   entries: EntryRow[];
   accountIndex: { accountRef: string; seq: number }[];
@@ -61,6 +67,8 @@ export interface Batch {
   /** Intermediate sequencer checkpoints that sealed some of the entries (not cosigned). */
   history: CheckpointRow[];
   sequencedVetoes: number[];
+  /** Raised by accepted entries, so stored with them: never lost, never raised twice. */
+  alerts: NewAlert[];
   genesisHash: Uint8Array | null;
 }
 
@@ -141,6 +149,7 @@ export class DrizzleStore implements Store {
           .set({ sequenced: true })
           .where(inArray(schema.pendingVetoes.proposalSeq, batch.sequencedVetoes));
       }
+      if (batch.alerts.length > 0) await tx.insert(schema.alerts).values(batch.alerts);
       if (batch.genesisHash !== null) {
         await tx
           .update(schema.witnessMeta)

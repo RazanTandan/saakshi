@@ -23,7 +23,7 @@ A withdrawal of up to Rs 25,000 needs no approval (tier 0). Nothing limited how 
 
 - (+) The loss from one stolen teller key falls from everything the key can reach to Rs 1,00,000 a day.
 - (−) **It limits the loss; it does not prevent it.** The thief can take the limit again every day until the key is revoked, and up to twice the limit in the minutes around midnight.
-- (−) Nothing raises an alert when someone reaches the limit. That is future work, with alerts for large approved withdrawals (E13).
+- (−) Nothing raises an alert when someone reaches the limit. That is future work.
 - (−) Two stolen keys have two allowances.
 - (−) A busy counter may reach the limit honestly. A manager then has to approve, or the governors raise it.
 - The rules state gains one small record per person who has paid out directly, so its size does not grow with the log.

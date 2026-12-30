@@ -211,6 +211,32 @@ test("a flagged loan is visible to the regulator at once and vetoed", async ({ b
   await reg.context().close();
 });
 
+test("a fully approved large withdrawal alerts the auditor, who can still veto it", async ({
+  browser,
+}) => {
+  const teller = await coop("teller1");
+  const { accountRef } = await teller.openMember(manager, "Sita Large");
+  await teller.sign("DEPOSIT", { accountRef, amountPaisa: "50000000", channel: "COUNTER" });
+  const seq = await teller.sign("PROPOSE", {
+    action: { type: "WITHDRAWAL", accountRef, amountPaisa: "40000000" },
+  });
+  await manager.sign("APPROVE", { proposalSeq: seq });
+  await (await coop("board1")).sign("APPROVE", { proposalSeq: seq });
+
+  const aud = await oversight(browser, "auditor", "auditor1", "ne");
+  const t = messages("ne");
+  const alert = aud
+    .getByTestId("alerts")
+    .getByRole("listitem")
+    .filter({
+      hasText: t("oversight.largeApproved"),
+    });
+  await expect(alert).toContainText(formatPaisa(40_000_000n, "ne"), { timeout: 20_000 });
+  await axe(aud);
+  await alert.getByRole("link").click();
+  await expect(card(aud, seq, "ne")).toBeInViewport();
+});
+
 test("an approver is rotated: old key revoked at once, new key added after its time-lock, and it approves", async ({
   browser,
 }) => {

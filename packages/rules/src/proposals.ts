@@ -294,7 +294,7 @@ export function canApprove(
 
 /** OPEN, fully approved and past its time-lock: EXECUTE would pass these checks. */
 export function isReady(p: Proposal, nowMs: number): boolean {
-  return isLive(p, nowMs) && allSlotsFilled(p) && nowMs >= p.eta;
+  return isLive(p, nowMs) && isFullyApproved(p) && nowMs >= p.eta;
 }
 
 export function handleApprove(ctx: HandlerContext, proposalSeq: number): Outcome {
@@ -360,7 +360,8 @@ export function handleCancel(ctx: HandlerContext, proposalSeq: number): Outcome 
   });
 }
 
-function allSlotsFilled(p: Proposal): boolean {
+/** Every required approval is in (the time-lock may still be running). */
+export function isFullyApproved(p: Proposal): boolean {
   return p.required.every((req, i) => p.approvals.filter((a) => a.slot === i).length >= req.count);
 }
 
@@ -368,7 +369,7 @@ export function handleExecute(ctx: HandlerContext, proposalSeq: number): Outcome
   const { state, seq, signer, nowMs } = ctx;
   const p = openProposal(state, proposalSeq, nowMs);
   if (isOutcome(p)) return p;
-  if (!allSlotsFilled(p)) return reject("insufficient-approvals");
+  if (!isFullyApproved(p)) return reject("insufficient-approvals");
   if (nowMs < p.eta) return reject("timelock-active");
   if (!mayPropose(signer.role, p.action, state)) return reject("forbidden-role");
   const failed = recheck(state, p.action, nowMs, p);

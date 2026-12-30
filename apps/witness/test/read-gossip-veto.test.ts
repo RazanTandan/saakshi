@@ -271,7 +271,7 @@ describe("gossip (step 3.5)", () => {
     await reg.observePeer("auditor", head);
     clock.ms += 60_000;
     await reg.observePeer("auditor", head);
-    const rows = await db.pg.query<{ type: string }>("select type from alerts");
+    const rows = await db.pg.query<{ type: string }>("select type from alerts order by id");
     expect(rows.rows.map((r) => r.type)).toEqual(["LAGGING"]);
   });
 
@@ -334,8 +334,8 @@ describe("pending vetoes and the censorship guard (step 3.6)", () => {
     s.add("teller1", "EXECUTE", { proposalSeq });
     const r = await reg.submit(s.checkpoint());
     expect(r).toEqual({ status: 422, body: { error: "censored-veto", seq: 8, proposalSeq } });
-    const alerts = await db.pg.query<{ type: string }>("select type from alerts");
-    expect(alerts.rows.map((x) => x.type)).toEqual(["CENSORED_VETO"]);
+    const alerts = await db.pg.query<{ type: string }>("select type from alerts order by id");
+    expect(alerts.rows.map((x) => x.type)).toEqual(["LARGE_WITHDRAWAL_APPROVED", "CENSORED_VETO"]);
     expect(reg.size).toBe(8);
   });
 
@@ -353,7 +353,8 @@ describe("pending vetoes and the censorship guard (step 3.6)", () => {
     await reg.gossipOnce(async () => {
       throw new Error("offline");
     });
-    expect((await db.pg.query("select 1 from alerts")).rows).toHaveLength(0);
+    const alerts = await db.pg.query<{ type: string }>("select type from alerts order by id");
+    expect(alerts.rows.map((x) => x.type)).toEqual(["LARGE_WITHDRAWAL_APPROVED"]);
   });
 
   it("acknowledges a veto that reached it through the ledger first", async () => {
@@ -380,8 +381,11 @@ describe("pending vetoes and the censorship guard (step 3.6)", () => {
     clock.ms += 1_000;
     await reg.gossipOnce(async () => null);
     await reg.gossipOnce(async () => null);
-    const rows = await db.pg.query<{ type: string }>("select type from alerts");
-    expect(rows.rows.map((r) => r.type)).toEqual(["VETO_NOT_SEQUENCED"]);
+    const rows = await db.pg.query<{ type: string }>("select type from alerts order by id");
+    expect(rows.rows.map((r) => r.type)).toEqual([
+      "LARGE_WITHDRAWAL_APPROVED",
+      "VETO_NOT_SEQUENCED",
+    ]);
     // Pending vetoes survive a restart.
     const again = (await openWitness("regulator", { db })).witness;
     const dup = await again.submitVeto({ signed: v.signed, sig: v.sig });

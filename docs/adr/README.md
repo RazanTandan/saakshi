@@ -24,3 +24,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0018](0018-witness-read-limits-and-operator-token.md)            | Witness read limits and the operator token                    | Accepted |
 | [0019](0019-restart-trusts-witnessed-history.md)                  | A restart trusts history that was already witnessed           | Accepted |
 | [0020](0020-daily-limit-on-direct-withdrawals.md)                 | A daily limit on direct withdrawals                           | Accepted |
+| [0021](0021-alert-on-approved-large-withdrawals.md)               | An alert when a large withdrawal is fully approved            | Accepted |
