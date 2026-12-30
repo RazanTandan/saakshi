@@ -228,19 +228,21 @@ html[lang="ne"] .landing h1 {
 .steps {
   list-style: none;
   counter-reset: step;
-  margin: 1.5rem 0 2rem;
+  margin: 1.5rem 0;
   padding: 0;
   display: grid;
-  gap: 1.75rem 2.5rem;
+  gap: 1.25rem;
 }
 .steps li {
   counter-increment: step;
-  border-top: 2px solid var(--brand);
-  padding-top: 0.9rem;
+  position: relative;
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  padding-bottom: 1.4rem;
 }
 .steps h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1.25rem;
+  margin: 1.2rem 1.4rem 0.35rem;
+  font-size: 1.35rem;
 }
 .steps h3::before {
   content: counter(step) ". ";
@@ -249,15 +251,107 @@ html[lang="ne"] .landing h1 {
 html[lang="ne"] .steps h3::before {
   content: counter(step, devanagari) ". ";
 }
-.steps p,
-.limits {
-  margin: 0;
+.steps p {
+  margin: 0 1.4rem;
 }
-.limits {
-  max-width: 46rem;
-}
-.limits strong {
+
+/* The pictures: paper, marigold for the signing key, stamp ink for the witnesses. */
+.step-art {
   display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 14rem;
+  background: var(--deep);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.step-art text {
+  fill: var(--ink);
+  font-size: 29px;
+  font-weight: 700;
+}
+.step-art .small-amount {
+  font-size: 23px;
+}
+.step-art :is(.paper, .phone) {
+  fill: #fff;
+}
+.step-art .phone {
+  stroke: var(--on-deep-muted);
+  stroke-width: 5;
+}
+.step-art .faint {
+  stroke: var(--line);
+  stroke-width: 5;
+}
+.step-art .pen {
+  stroke: var(--info);
+}
+.step-art .gold {
+  fill: var(--gold);
+}
+.step-art .key {
+  stroke: #2b1c00;
+  stroke-width: 3.5;
+}
+.step-art .stamp {
+  stroke: var(--seal);
+}
+.step-art .stamp-back {
+  fill: #edecf8;
+}
+.step-art .stamp path {
+  stroke-width: 4.5;
+}
+.step-art .card-back {
+  fill: var(--gold);
+}
+.step-art .card-line {
+  stroke: #2b1c00;
+  stroke-width: 4;
+}
+.step-art .qr {
+  fill: #2b1c00;
+}
+.step-art .ok {
+  fill: var(--ok);
+}
+.step-art .ok-tick {
+  stroke: #fff;
+  stroke-width: 5;
+}
+
+.limits {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem;
+}
+.limits h3 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.limits ul {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  gap: 1.25rem 2.5rem;
+}
+.limits li {
+  display: flex;
+  gap: 0.9rem;
+}
+.limits .icon {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  color: var(--warn);
+}
+.limits p {
+  margin: 0;
 }
 
 .section-lead {
@@ -355,6 +449,9 @@ button.persona {
   }
   .steps {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .limits ul {
+    grid-template-columns: 1fr 1fr;
   }
 }
 @media (min-width: 960px) {

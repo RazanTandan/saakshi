@@ -5,6 +5,11 @@
  */
 import type { Locale } from "../lib/money.ts";
 
+interface Step {
+  title: string;
+  text: string;
+}
+
 export interface LandingText {
   concept: string;
   conceptLong: string;
@@ -33,9 +38,10 @@ export interface LandingText {
   after: string;
   solves: { problem: string; answer: string }[];
   howTitle: string;
-  steps: { title: string; text: string }[];
+  steps: [Step, Step, Step];
   limitsTitle: string;
-  limits: string;
+  limits: [Step, Step];
+  limitsNote: string;
   about: string;
   code: string;
   caseStudy: string;
@@ -124,8 +130,18 @@ const en: LandingText = {
     },
   ],
   limitsTitle: "What it can’t do",
-  limits:
-    "It cannot see cash that was never recorded, and it cannot stop a theft that every required person agrees to. It makes both easier to notice.",
+  limits: [
+    {
+      title: "See unrecorded cash",
+      text: "If a teller takes cash and writes nothing down, there is no record to check.",
+    },
+    {
+      title: "Stop everyone cheating together",
+      text: "If every person who must approve a payment agrees to steal, it can go through.",
+    },
+  ],
+  limitsNote:
+    "It makes both easier to notice: members can check their own balance, and the regulator is alerted to large withdrawals.",
   about: "Independent portfolio work. Not affiliated with any regulator or cooperative.",
   code: "Source code",
   caseStudy: "Case study",
@@ -209,8 +225,18 @@ const ne: LandingText = {
     },
   ],
   limitsTitle: "के गर्न सक्दैन",
-  limits:
-    "कहिल्यै नलेखिएको नगद यसले देख्दैन, र चाहिने सबै जना मिलेर गरेको चोरी रोक्न सक्दैन। दुवैलाई थाहा पाउन भने सजिलो बनाउँछ।",
+  limits: [
+    {
+      title: "नलेखिएको नगद देख्न",
+      text: "टेलरले नगद लिएर केही नलेखेमा जाँच्ने अभिलेख नै हुँदैन।",
+    },
+    {
+      title: "सबै मिलेर गरेको चोरी रोक्न",
+      text: "भुक्तानी स्वीकृत गर्नुपर्ने सबै जना चोरी गर्न मिले भने त्यो भुक्तानी हुन सक्छ।",
+    },
+  ],
+  limitsNote:
+    "दुवैलाई थाहा पाउन भने सजिलो बनाउँछ: सदस्यले आफ्नो मौज्दात जाँच्न सक्छन्, र ठूलो निकासीबारे नियामकलाई सतर्क गराइन्छ।",
   about: "स्वतन्त्र पोर्टफोलियो काम। कुनै नियामक वा सहकारीसँग सम्बन्धित छैन।",
   code: "स्रोत कोड",
   caseStudy: "विस्तृत अध्ययन",

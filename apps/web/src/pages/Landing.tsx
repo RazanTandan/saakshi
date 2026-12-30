@@ -9,6 +9,7 @@ import { landing, type LandingText } from "../i18n/landing.ts";
 import { formatPaisa } from "../lib/money.ts";
 import { LanguageSwitch, useLocale } from "../ui/format.tsx";
 import { Icon, Mark } from "../ui/icons.tsx";
+import { STEP_ART } from "./StepArt.tsx";
 
 const REPO = "https://github.com/RazanTandan/saakshi";
 const TRUE_PAISA = 500_000n;
@@ -65,7 +66,9 @@ export function Landing({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const text = landing[useLocale()];
+  const locale = useLocale();
+  const text = landing[locale];
+  const amount = formatPaisa(TRUE_PAISA, locale).replace(/\.(00|००)$/, "");
   return (
     <div className="landing">
       {notice}
@@ -147,16 +150,32 @@ export function Landing({
           <div className="wrap">
             <h2 id="how-title">{text.howTitle}</h2>
             <ol className="steps">
-              {text.steps.map((s) => (
-                <li key={s.title}>
-                  <h3>{s.title}</h3>
-                  <p>{s.text}</p>
-                </li>
-              ))}
+              {text.steps.map((s, i) => {
+                const StepArt = STEP_ART[i];
+                return (
+                  <li key={s.title}>
+                    {StepArt !== undefined && <StepArt amount={amount} />}
+                    <h3>{s.title}</h3>
+                    <p>{s.text}</p>
+                  </li>
+                );
+              })}
             </ol>
-            <p className="limits">
-              <strong>{text.limitsTitle}</strong> {text.limits}
-            </p>
+            <div className="limits">
+              <h3>{text.limitsTitle}</h3>
+              <ul>
+                {text.limits.map((l, i) => (
+                  <li key={l.title}>
+                    <Icon name={i === 0 ? "cashCount" : "members"} />
+                    <div>
+                      <strong>{l.title}</strong>
+                      <p>{l.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p>{text.limitsNote}</p>
+            </div>
           </div>
         </section>
 
