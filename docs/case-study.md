@@ -126,7 +126,7 @@ Measured on a laptop with 154,301 entries (1,000 members over 90 days):
 | Server restart                                              | 3 s    | 195 s    | **No** |
 | Memory                                                      | 512 MB | 2,752 MB | **No** |
 
-The restart is slow because the server re-checks every signature ever made. The likely fix is to trust history that a quorum of witnesses has already signed, and re-check only what came after. That changes what a restart proves, so it needs its own design decision ([ADR-0016](adr/0016-evaluation-harness.md)).
+The restart was slow because the server re-checked every signature ever made. **Since this evaluation, a restart takes 4 to 7 seconds** at the same size, in a separate measurement. The server now trusts history that a quorum of witnesses has already signed, once it has confirmed that the stored entries still match, and re-checks only what came after. That is still over the target. [ADR-0019](adr/0019-restart-trusts-witnessed-history.md) sets out what this changes for an attacker.
 
 The public demo avoids the problem by staying small and resetting every night. On its free server, a test deposit was witnessed in 1.6 seconds.
 
@@ -149,13 +149,12 @@ In the public demo, all three witnesses share one server. It shows how the proto
 
 ## What I would do next
 
-1. Restart from the last witnessed checkpoint, to fix the 195-second start.
-2. Add a daily limit per staff key, and alerts for large approved withdrawals.
-3. Get an independent security review, and a native speaker's review of the Nepali text.
-4. Support field collectors who take deposits offline.
+1. Add a daily limit per staff key, and alerts for large approved withdrawals.
+2. Get an independent security review, and a native speaker's review of the Nepali text.
+3. Support field collectors who take deposits offline.
 
 ## How it was built
 
-TypeScript throughout: Node.js, Fastify, PostgreSQL and React, with Ed25519 signatures from the `@noble` libraries. More than 700 automated tests run on every change, along with seven end-to-end browser journeys and a container test under the hosting limits. The design choices are recorded in [18 decision records](adr/README.md).
+TypeScript throughout: Node.js, Fastify, PostgreSQL and React, with Ed25519 signatures from the `@noble` libraries. More than 700 automated tests run on every change, along with seven end-to-end browser journeys and a container test under the hosting limits. The design choices are recorded in [19 decision records](adr/README.md).
 
 I built it with an AI coding assistant, Claude Code, which is credited in the commit history.

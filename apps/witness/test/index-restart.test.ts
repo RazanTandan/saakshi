@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { entryLeafData } from "@saakshi/shared";
-import { leafHash } from "@saakshi/tlog";
+import { stateHash } from "@saakshi/rules";
+import { entryLeafData, jcs, type Entry } from "@saakshi/shared";
+import { b64url, cosignCheckpoint, leafHash, MerkleTree, signCheckpoint } from "@saakshi/tlog";
 import { buildWitnessApp } from "../src/app.ts";
 import { DrizzleStore } from "../src/store.ts";
 import {
@@ -8,14 +9,18 @@ import {
   clock,
   genesisEntry,
   HASH,
+  LOG_ID,
   npr,
   openPglite,
   openWitness,
   P,
+  SEQUENCER_SK,
   signedEntry,
   T0,
   TestSequencer,
   type TestDb,
+  WITNESS_SK,
+  type WitnessId,
 } from "./kit.ts";
 
 beforeEach(() => {
@@ -159,6 +164,91 @@ describe("restart integrity", () => {
       await expect(openWitness("regulator", { db })).rejects.toMatchObject({ code });
     });
   }
+
+  /**
+   * Rewrites Alice's deposit (seq 4) with every hash, root and sequencer signature made to match,
+   * and puts `cosigner`'s cosignature in this witness's own slot (null: leaves the old one).
+   */
+  async function rewriteDeposit(
+    db: TestDb,
+    change: (e: Entry) => void,
+    cosigner: { name: WitnessId; key: Uint8Array } | null,
+  ): Promise<void> {
+    const rows = await db.pg.query<{ entry_jcs: string }>(
+      "select entry_jcs from entries order by seq",
+    );
+    const tree = new MerkleTree();
+    for (const [i, row] of rows.rows.entries()) {
+      const e = JSON.parse(row.entry_jcs) as Entry;
+      if (i === 4) change(e);
+      const leaf = leafHash(entryLeafData(e));
+      tree.append(leaf);
+      const text = jcs({ seq: e.seq, signed: e.signed, sig: e.sig });
+      await db.pg.query("update entries set entry_jcs = $1, leaf_hash = $2 where seq = $3", [
+        text,
+        leaf,
+        i,
+      ]);
+    }
+    const cps = await db.pg.query<{ tree_size: number; timestamp: Date }>(
+      "select tree_size, timestamp from checkpoints",
+    );
+    for (const c of cps.rows) {
+      const size = c.tree_size;
+      const timestamp = c.timestamp.toISOString();
+      const cp = { logId: LOG_ID, treeSize: size, rootHash: tree.root(size), timestamp };
+      await db.pg.query(
+        "update checkpoints set root_hash = $1, sequencer_sig = $2, committed = true where tree_size = $3",
+        [cp.rootHash, b64url.encode(signCheckpoint(cp, SEQUENCER_SK)), size],
+      );
+      if (cosigner === null) continue;
+      const s = cosignCheckpoint(cp, cosigner.name, timestamp, cosigner.key);
+      await db.pg.query("update checkpoints set my_cosignature = $1 where tree_size = $2", [
+        JSON.stringify({ ...s, sig: b64url.encode(s.sig) }),
+        size,
+      ]);
+    }
+  }
+
+  const inflate = (e: Entry): void => {
+    (e.signed.body as Record<string, unknown>)["amountPaisa"] = npr(900_000);
+  };
+
+  it("restarts from its own cosignature into the same state", async () => {
+    const { witness, db } = await openWitness("regulator");
+    const s = new TestSequencer();
+    openAccount(s, ALICE, 100);
+    await witness.submit(s.checkpoint());
+    const again = (await openWitness("regulator", { db })).witness;
+    expect(stateHash(again.rules)).toBe(s.stateHash());
+  });
+
+  const forged: [string, { name: WitnessId; key: Uint8Array } | null][] = [
+    ["its old cosignature", null],
+    ["a cosignature forged in its name", { name: "regulator", key: SEQUENCER_SK }],
+    ["another witness's valid cosignature", { name: "auditor", key: WITNESS_SK.auditor }],
+  ];
+  for (const [what, cosigner] of forged) {
+    it(`refuses a rewritten entry vouched for by ${what} (ADR-0019)`, async () => {
+      const db = await seeded();
+      await rewriteDeposit(db, inflate, cosigner);
+      await expect(openWitness("regulator", { db })).rejects.toMatchObject({
+        code: "corrupt-log",
+        message: expect.stringContaining("stored seq 4 rejected: bad-signature") as string,
+      });
+    });
+  }
+
+  it("does not repeat the signature check on what it cosigned itself, but applies every rule", async () => {
+    const own = { name: "regulator" as const, key: WITNESS_SK.regulator };
+    const db = await seeded();
+    await rewriteDeposit(db, inflate, own);
+    expect((await openWitness("regulator", { db })).witness.size).toBe(9);
+    await rewriteDeposit(db, (e) => (e.signed.keyId = "k_auditor1"), own);
+    await expect(openWitness("regulator", { db })).rejects.toMatchObject({
+      message: expect.stringContaining("stored seq 4 rejected: forbidden-role") as string,
+    });
+  });
 
   it("refuses to start when the stored GENESIS is not the configured one", async () => {
     const db = await seeded();

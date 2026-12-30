@@ -16,6 +16,9 @@ export interface LogRow {
   proposalSeq: number | null;
 }
 
+/** What a restart reads back. Everything else is inside `entryJcs`, which the leaf hash covers. */
+export type StoredEntry = Pick<LogRow, "seq" | "entryJcs" | "leafHash">;
+
 export interface CheckpointRow {
   treeSize: number;
   rootHash: Uint8Array;
@@ -52,7 +55,7 @@ export interface WitnessStatusRow {
 export interface SequencerStore {
   loadMeta(): Promise<{ logId: string; committedSize: number } | null>;
   insertMeta(logId: string): Promise<void>;
-  loadLog(): Promise<LogRow[]>;
+  loadLog(): Promise<StoredEntry[]>;
   loadCheckpoints(): Promise<CheckpointRow[]>;
   /** A newly accepted entry and its pending intent, atomically. */
   appendEntry(row: LogRow): Promise<void>;
@@ -87,17 +90,12 @@ export class DrizzleSequencerStore implements SequencerStore {
     await this.db.insert(schema.logMeta).values({ id: 1, logId, committedSize: 0 });
   }
 
-  async loadLog(): Promise<LogRow[]> {
+  async loadLog(): Promise<StoredEntry[]> {
     return this.db
       .select({
         seq: schema.logEntries.seq,
         entryJcs: schema.logEntries.entryJcs,
         leafHash: schema.logEntries.leafHash,
-        kind: schema.logEntries.kind,
-        intentId: schema.logEntries.intentId,
-        keyId: schema.logEntries.keyId,
-        accountRef: schema.logEntries.accountRef,
-        proposalSeq: schema.logEntries.proposalSeq,
       })
       .from(schema.logEntries)
       .orderBy(asc(schema.logEntries.seq));

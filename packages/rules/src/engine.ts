@@ -33,6 +33,12 @@ import { addTo, available, must, type KeyRecord, type State } from "./state.ts";
 export interface ApplyContext {
   /** Timestamp of the checkpoint that first includes the entry (Spec 03 §3). */
   readonly now: string;
+  /**
+   * Set ONLY when replaying stored entries whose hashes were just checked against a checkpoint
+   * root that was signed after these signatures were verified (ADR-0019). Skips the Ed25519
+   * check and nothing else. Never set it for an entry received from outside.
+   */
+  readonly signatureAlreadyVerified?: boolean;
 }
 
 export type ApplyResult =
@@ -61,10 +67,11 @@ export function applyEntry(state: State, entry: unknown, ctx: ApplyContext): App
   // Verify the signature over the exact wire form (amounts as strings), not the parsed form.
   const wireSigned = (entry as { signed: SignedJson }).signed;
 
+  const verified = ctx.signatureAlreadyVerified === true;
   const outcome =
     signed.kind === "GENESIS" || state.nextSeq === 0
-      ? checkGenesis(state, seq, signed.kind, wireSigned, sig, nowMs)
-      : checkEntry(state, seq, wireSigned, sig, nowMs);
+      ? checkGenesis(state, seq, signed.kind, wireSigned, sig, nowMs, verified)
+      : checkEntry(state, seq, wireSigned, sig, nowMs, verified);
   if (!outcome.ok) return outcome;
 
   outcome.commit();
@@ -86,6 +93,7 @@ function checkEntry(
   signed: SignedJson,
   sig: string,
   nowMs: number,
+  verified: boolean,
 ): Outcome {
   // Envelope checks 1-8 (Spec 02 §2), in order.
   if (signed.logId !== state.logId) return reject("wrong-log");
@@ -94,7 +102,8 @@ function checkEntry(
   const key = state.registry.get(signed.keyId);
   if (key === undefined) return reject("unknown-key");
   if (key.status !== "ACTIVE") return reject("revoked-key");
-  if (!verifyEntrySignature(signed, sig, key.publicKey)) return reject("bad-signature");
+  if (!verified && !verifyEntrySignature(signed, sig, key.publicKey))
+    return reject("bad-signature");
   if (!checkTime(state, signed.signedAt, nowMs)) return reject("stale-or-future");
   if (!mayUseKind(key.role, signed.kind)) return reject("forbidden-role");
 
@@ -142,6 +151,7 @@ function checkGenesis(
   signed: SignedJson,
   sig: string,
   nowMs: number,
+  verified: boolean,
 ): Outcome {
   if (signed.logId !== state.logId) return reject("wrong-log");
   if (seq !== 0 || state.nextSeq !== 0 || kind !== "GENESIS") return reject("bad-seq");
@@ -152,7 +162,7 @@ function checkGenesis(
   const signerSpec = body.initialKeys.find((k) => k.keyId === signed.keyId);
   if (signerSpec === undefined) return reject("unknown-key");
   const publicKey = base64urlnopad.decode(signerSpec.publicKey);
-  if (!verifyEntrySignature(signed, sig, publicKey)) return reject("bad-signature");
+  if (!verified && !verifyEntrySignature(signed, sig, publicKey)) return reject("bad-signature");
   if (signerSpec.role !== "GOVERNOR") return reject("forbidden-role");
   if (body.logId !== state.logId) return reject("genesis-mismatch");
 

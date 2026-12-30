@@ -26,6 +26,7 @@ import {
   b64,
   bytesEqual,
   countValidCosignatures,
+  isCommitted,
   leafHash,
   MerkleTree,
   signCheckpoint,
@@ -226,8 +227,9 @@ export class Sequencer {
         );
       }
       leaves.push(row.leafHash);
-      this.entries.push(JSON.parse(row.entryJcs) as Entry);
-      this.intentSeq.set(row.intentId, row.seq);
+      const entry = JSON.parse(row.entryJcs) as Entry;
+      this.entries.push(entry);
+      this.intentSeq.set(entry.signed.intentId, row.seq);
     });
     this.tree = MerkleTree.fromLeafHashes(leaves);
     for (const c of cps) {
@@ -259,15 +261,40 @@ export class Sequencer {
     if (this.committedSize > this.sealedSize) {
       throw new SequencerStartupError("corrupt-log", "committed_size beyond the last checkpoint");
     }
-    this.sealedState = this.replaySealed(this.sealedSize);
+    this.sealedState = this.replaySealed(this.sealedSize, this.witnessedSize());
     // Unsealed entries are re-validated now, as at any seal.
     const tail = this.entries.slice(this.sealedSize);
     this.pendingState = structuredClone(this.sealedState);
     if (tail.length > 0) await this.resequence(this.sealedSize, tail, [], this.nowIso(), false);
   }
 
-  /** Rebuilds the state of entries [0, size) from scratch, each at its sealing checkpoint's time. */
-  private replaySealed(size: number): State {
+  /**
+   * Size of the largest stored checkpoint with valid cosignatures from a quorum of the configured
+   * witnesses (0 if none). Call only after every root was recomputed from the stored entries: then
+   * the entries below this size are exactly those the witnesses checked, signatures included
+   * (ADR-0019). The stored `committed` flag is not consulted: a database admin can set it.
+   */
+  private witnessedSize(): number {
+    const { logId, sequencerPublicKey, quorum } = this.opts.network;
+    const trust = {
+      logId,
+      sequencerPublicKey: base64urlnopad.decode(sequencerPublicKey),
+      witnessKeys: this.keys,
+      quorum,
+    };
+    for (const size of [...this.sealed.keys()].sort((a, b) => b - a)) {
+      const s = this.sealed.get(size);
+      if (s === undefined || s.cosigs.size < quorum) continue;
+      if (isCommitted({ ...s.scp, cosignatures: [...s.cosigs.values()] }, trust)) return size;
+    }
+    return 0;
+  }
+
+  /**
+   * Rebuilds the state of entries [0, size) from scratch, each at its sealing checkpoint's time.
+   * Entries below `witnessed` skip the signature check; every other rule runs on every entry.
+   */
+  private replaySealed(size: number, witnessed: number): State {
     const state = initialState(this.opts.network.logId);
     this.accountIndex.clear();
     const sizes = [...this.sealed.keys()].sort((a, b) => a - b);
@@ -277,7 +304,12 @@ export class Sequencer {
       const sealing = this.sealed.get(sizes[k] ?? -1);
       if (sealing === undefined)
         throw new SequencerStartupError("corrupt-log", `seq ${String(seq)} unsealed`);
-      const r = this.applyIndexed(state, this.entries[seq] as Entry, sealing.scp.timestamp);
+      const r = this.applyIndexed(
+        state,
+        this.entries[seq] as Entry,
+        sealing.scp.timestamp,
+        seq < witnessed,
+      );
       if (!r.ok) {
         throw new SequencerStartupError(
           "corrupt-log",
@@ -311,9 +343,14 @@ export class Sequencer {
     }
   }
 
-  private applyIndexed(state: State, e: Entry, now: string): ApplyResult {
+  private applyIndexed(
+    state: State,
+    e: Entry,
+    now: string,
+    signatureAlreadyVerified = false,
+  ): ApplyResult {
     const before = this.touchedBefore(state, e);
-    const r = applyEntry(state, e, { now });
+    const r = applyEntry(state, e, { now, signatureAlreadyVerified });
     if (r.ok) this.indexAdd(e.seq, before, state, e);
     return r;
   }
@@ -862,7 +899,8 @@ export class Sequencer {
       detail: { stage: "witness", witnesses: against.map(([id]) => id) },
     };
     this.sealedSize = this.committedSize;
-    this.sealedState = this.replaySealed(this.committedSize);
+    // This process already verified every committed entry, at boot or when it was submitted.
+    this.sealedState = this.replaySealed(this.committedSize, this.committedSize);
     await this.resequence(this.committedSize, tail, [rejection], this.nowIso(), true);
     this.rejections.clear();
     for (const p of this.peers) {

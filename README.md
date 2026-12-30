@@ -27,7 +27,7 @@ Saakshi ("witness") records every transaction in an append-only **Merkle-tree lo
 
 - **Prevented and detected in every run:** editing or deleting past entries with database admin rights (E1, E2), backdating (E3), replay (E4), a large withdrawal by one signer (E5), changing a balance (E6), approval with one signer missing (E8), a fake approver (E9), a split view (E10), and one compromised witness (E11). The baseline stopped none of them.
 - **Not prevented:** splitting a theft into many withdrawals within a stolen key's tier (E7), unrecorded cash (E12) and collusion by every required signer (E13). Each is visible to a member who checks, and E13 is visible to the regulator during its 24 h veto window, but nothing raises an alert.
-- **Performance at 154,000 entries:** account views, portal verification on a throttled browser and the portal bundle meet their targets. Boot time (195 s against 3 s), commit latency (p95 8.2 s against 5 s) and memory (2.75 GB against 512 MB) do not. At a demo-sized log (about 3,000 entries) latency and memory were within target, but boot already took 16 s; see ADR-0016 for the causes.
+- **Performance at 154,000 entries:** account views, portal verification on a throttled browser and the portal bundle meet their targets. Boot time (195 s against 3 s), commit latency (p95 8.2 s against 5 s) and memory (2.75 GB against 512 MB) do not. At a demo-sized log (about 3,000 entries) latency and memory were within target, but boot already took 16 s; see ADR-0016 for the causes. A later change cut the sequencer's restart to 4–7 s, measured separately and still over target ([ADR-0019](docs/adr/0019-restart-trusts-witnessed-history.md)).
 
 ## Try it
 

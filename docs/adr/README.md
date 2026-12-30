@@ -22,3 +22,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0016](0016-evaluation-harness.md)                                | The evaluation harness                                        | Accepted |
 | [0017](0017-public-demo-deployment.md)                            | The public demo deployment                                    | Accepted |
 | [0018](0018-witness-read-limits-and-operator-token.md)            | Witness read limits and the operator token                    | Accepted |
+| [0019](0019-restart-trusts-witnessed-history.md)                  | A restart trusts history that was already witnessed           | Accepted |

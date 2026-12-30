@@ -217,7 +217,6 @@ export class Witness {
   private async replayStored(): Promise<void> {
     const rows = await this.opts.store.loadEntries();
     const cps = await this.opts.store.loadCheckpoints();
-    const timeBySize = new Map(cps.map((c) => [c.treeSize, iso(c.timestamp.getTime())]));
     rows.forEach((row, i) => {
       if (row.seq !== i) throw new StartupError("corrupt-log", `gap at seq ${String(i)}`);
       const data = utf8.encode(row.entryJcs);
@@ -227,12 +226,6 @@ export class Witness {
       if (i === 0 && bytesToHex(sha256(data)) !== this.opts.network.genesisHash) {
         throw new StartupError("genesis-mismatch", "stored GENESIS does not match network config");
       }
-      const now = timeBySize.get(row.checkpointSize);
-      if (now === undefined)
-        throw new StartupError("corrupt-log", `no checkpoint ${String(row.checkpointSize)}`);
-      const r = applyEntry(this.state, JSON.parse(row.entryJcs), { now });
-      if (!r.ok)
-        throw new StartupError("corrupt-log", `stored seq ${String(i)} rejected: ${r.code}`);
       this.tree.append(row.leafHash);
     });
     for (const c of cps) {
@@ -245,6 +238,33 @@ export class Witness {
       this.checkpoints.set(c.treeSize, this.fromRow(c));
       this.latestSize = Math.max(this.latestSize, c.treeSize);
     }
+    // Only now, with every root recomputed, can a stored cosignature vouch for the entries.
+    const cosigned = this.cosignedSize();
+    rows.forEach((row, i) => {
+      const now = this.checkpoints.get(row.checkpointSize)?.scp.timestamp;
+      if (now === undefined)
+        throw new StartupError("corrupt-log", `no checkpoint ${String(row.checkpointSize)}`);
+      const r = applyEntry(this.state, JSON.parse(row.entryJcs), {
+        now,
+        signatureAlreadyVerified: i < cosigned,
+      });
+      if (!r.ok)
+        throw new StartupError("corrupt-log", `stored seq ${String(i)} rejected: ${r.code}`);
+    });
+  }
+
+  /**
+   * Size of the largest stored checkpoint carrying this witness's own valid cosignature (0 if
+   * none). It checks every entry's signature before cosigning, so it need not repeat that for the
+   * same entries (ADR-0019). Other witnesses' cosignatures do not count: this one decides alone.
+   */
+  private cosignedSize(): number {
+    for (const size of [...this.checkpoints.keys()].sort((a, b) => b - a)) {
+      const c = this.checkpoints.get(size);
+      if (c?.mine?.witnessId !== this.id) continue;
+      if (verifyCosignature(c.scp, c.mine, this.publicKey)) return size;
+    }
+    return 0;
   }
 
   private fromRow(c: CheckpointRow): StoredCheckpoint {

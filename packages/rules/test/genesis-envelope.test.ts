@@ -200,6 +200,29 @@ describe("envelope checks (step 2.3)", () => {
     });
   });
 
+  it("signatureAlreadyVerified skips the signature check and no other check", () => {
+    const now = iso(T0_MS);
+    const trusted = { now, signatureAlreadyVerified: true };
+    const forged = (l: Ledger, over: Record<string, unknown> = {}) => {
+      const e = l.sign("teller2", "DEPOSIT", deposit, { keyId: "k_teller1" });
+      return { ...e, signed: { ...e.signed, ...over } };
+    };
+    const l = setup();
+    expect(applyEntry(l.state, forged(l), { now, signatureAlreadyVerified: false })).toEqual({
+      ok: false,
+      code: "bad-signature",
+    });
+    for (const [over, code] of [
+      [{ logId: "other" }, "wrong-log"],
+      [{ keyId: "k_nobody" }, "unknown-key"],
+      [{ keyId: "k_auditor1" }, "forbidden-role"],
+      [{ signedAt: "2020-01-01T00:00:00.000Z" }, "stale-or-future"],
+    ] as const) {
+      expect(applyEntry(l.state, forged(l, over), trusted)).toEqual({ ok: false, code });
+    }
+    expect(applyEntry(l.state, forged(l), trusted)).toEqual({ ok: true });
+  });
+
   it("bad-signature (body changed after signing)", () => {
     const l = setup();
     const e = l.sign("teller1", "DEPOSIT", deposit);
