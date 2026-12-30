@@ -29,7 +29,9 @@ export function EntryTable({ entries }: { entries: EntryView[] }) {
         <tr>
           <th scope="col">#</th>
           <th scope="col">{t("account.recent")}</th>
-          <th scope="col">{t("money.amount")}</th>
+          <th scope="col" className="num">
+            {t("money.amount")}
+          </th>
           <th scope="col">{t("status.committed")}</th>
         </tr>
       </thead>
@@ -74,47 +76,62 @@ export function AccountPage() {
   const a = account.data;
   return (
     <main className="page">
-      <h1>
-        {t("account.title")} <code>{shortRef(a.accountRef)}</code>{" "}
-        <span className="muted">{t(`account.status.${a.status}`)}</span>
-      </h1>
-      <dl className="facts big">
-        <dt>{t("account.balance")}</dt>
-        <dd data-testid="balance">
-          <Money paisa={a.balancePaisa} />
-        </dd>
-        <dt>{t("account.available")}</dt>
-        <dd data-testid="available">
-          <Money paisa={a.availablePaisa} />
-        </dd>
-        <dt>{t("account.held")}</dt>
-        <dd>
-          <Money paisa={a.heldPaisa} />
-        </dd>
+      <header className="page-head">
+        <div>
+          <h1>{t("account.title")}</h1>
+          <p className="page-sub">
+            <code>{shortRef(a.accountRef)}</code>{" "}
+            <span className={`pill pill-${a.status.toLowerCase()}`}>
+              {t(`account.status.${a.status}`)}
+            </span>
+          </p>
+        </div>
+        {me?.role !== "BOARD" && (
+          <div className="row">
+            <Link className="button primary" to={`/deposit?account=${a.accountRef}`}>
+              {t("nav.deposit")}
+            </Link>
+            <Link className="button" to={`/withdraw?account=${a.accountRef}`}>
+              {t("nav.withdraw")}
+            </Link>
+          </div>
+        )}
+      </header>
+      <dl className="card balance">
+        <div>
+          <dt>{t("account.balance")}</dt>
+          <dd data-testid="balance">
+            <Money paisa={a.balancePaisa} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t("account.available")}</dt>
+          <dd data-testid="available">
+            <Money paisa={a.availablePaisa} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t("account.held")}</dt>
+          <dd>
+            <Money paisa={a.heldPaisa} />
+          </dd>
+        </div>
       </dl>
       {a.holds.length > 0 && (
         <>
           <h2>{t("account.holds")}</h2>
-          <ul>
+          <ul className="card rows">
             {a.holds.map((h) => (
               <li key={h.proposalSeq}>
                 <Link to={`/proposals/${String(h.proposalSeq)}`}>
                   {t("proposals.detail", { seq: h.proposalSeq })}
-                </Link>{" "}
+                </Link>
                 <Money paisa={h.amountPaisa} />
               </li>
             ))}
           </ul>
         </>
       )}
-      <div className="row">
-        <Link className="button" to={`/deposit?account=${a.accountRef}`}>
-          {t("nav.deposit")}
-        </Link>
-        <Link className="button" to={`/withdraw?account=${a.accountRef}`}>
-          {t("nav.withdraw")}
-        </Link>
-      </div>
       {a.loans.length > 0 && (
         <>
           <h2>{t("loan.loans")}</h2>

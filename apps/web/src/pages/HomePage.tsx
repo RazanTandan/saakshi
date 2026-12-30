@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { executorRoles } from "../lib/policy.ts";
 import type { Health, ProposalView } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
 import { Num } from "../ui/common.tsx";
@@ -28,7 +29,8 @@ export function HomePage() {
   if (me === null) return null;
 
   const toApprove = open.data?.items.filter((p) => p.canApprove).length ?? 0;
-  const toExecute = ready.data?.items.length ?? 0;
+  const toExecute =
+    ready.data?.items.filter((p) => executorRoles(p.action).includes(me.role)).length ?? 0;
 
   const h = health.data;
   const online = h?.witnesses.filter((w) => w.status === "OK").length ?? 0;
@@ -60,28 +62,6 @@ export function HomePage() {
           <li className="muted">{t("home.nothing")}</li>
         )}
       </ul>
-      {h !== undefined && (
-        <dl className="tiles">
-          <div>
-            <dt>{t("home.entries")}</dt>
-            <dd>
-              <Num value={h.size} />
-            </dd>
-          </div>
-          <div>
-            <dt>{t("home.waiting")}</dt>
-            <dd>
-              <Num value={h.size - h.committedSize} />
-            </dd>
-          </div>
-          <div className={online < h.witnesses.length ? "attention" : ""}>
-            <dt>{t("home.witnesses")}</dt>
-            <dd>
-              <Num value={online} /> / <Num value={h.witnesses.length} />
-            </dd>
-          </div>
-        </dl>
-      )}
       <h2>{t("home.start")}</h2>
       <ul className="actions">
         {actions.map((x) => (
@@ -95,6 +75,31 @@ export function HomePage() {
           </li>
         ))}
       </ul>
+      {h !== undefined && (
+        <>
+          <h2>{t("home.ledger")}</h2>
+          <dl className="tiles">
+            <div>
+              <dt>{t("home.entries")}</dt>
+              <dd>
+                <Num value={h.size} />
+              </dd>
+            </div>
+            <div>
+              <dt>{t("home.waiting")}</dt>
+              <dd>
+                <Num value={h.size - h.committedSize} />
+              </dd>
+            </div>
+            <div className={online < h.witnesses.length ? "attention" : ""}>
+              <dt>{t("home.witnesses")}</dt>
+              <dd>
+                <Num value={online} /> / <Num value={h.witnesses.length} />
+              </dd>
+            </div>
+          </dl>
+        </>
+      )}
     </main>
   );
 }

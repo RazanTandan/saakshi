@@ -3,9 +3,10 @@
  * is a signed entry: APPROVE, EXECUTE or CANCEL, followed to the ledger like any other.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
+import { executorRoles, inWaitingPeriod } from "../lib/policy.ts";
 import type { ProposalState, ProposalView } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
 import { formatDateTime } from "../lib/dates.ts";
@@ -71,18 +72,35 @@ export const actionAmount = (a: ActionJson): string | undefined =>
 export const actionAccount = (a: ActionJson): string | undefined =>
   field(a, "accountRef") ?? field(a, "borrowerAccountRef") ?? field(a, "oldAccountRef");
 
-function ProposalSummary({ p }: { p: ProposalView }) {
+/** What it is and how much, large; which account or key, and any flags, below. */
+function ProposalSummary({ p, children }: { p: ProposalView; children?: ReactNode }) {
   const { t } = useTranslation();
   const amount = actionAmount(p.action);
   const account = actionAccount(p.action);
   const keyId = field(p.action, "keyId");
   return (
-    <>
-      <strong>{t(`proposals.action.${p.action.type}`)}</strong>{" "}
-      {amount !== undefined && <Money paisa={amount} />}{" "}
-      {account !== undefined && <code>{shortRef(account)}</code>}{" "}
-      {keyId !== undefined && <code>{keyId}</code>} <Flags flags={p.flags} />
-    </>
+    <div className="summary">
+      <p className="summary-main">
+        <strong>{t(`proposals.action.${p.action.type}`)}</strong>{" "}
+        {amount !== undefined && <Money paisa={amount} />}
+      </p>
+      <p className="summary-meta">
+        {children} {account !== undefined && <code>{shortRef(account)}</code>}{" "}
+        {keyId !== undefined && <code>{keyId}</code>} <Flags flags={p.flags} />
+      </p>
+    </div>
+  );
+}
+
+function StatePill({ p, testId }: { p: ProposalView; testId?: string }) {
+  const { t } = useTranslation();
+  const waiting = inWaitingPeriod(p);
+  // "Open" is good news for an account, but an open proposal is still in progress.
+  const kind = waiting ? "waiting" : p.state === "open" ? "approving" : p.state;
+  return (
+    <span className={`pill pill-${kind}`} data-testid={testId}>
+      {waiting ? t("proposals.waitingPeriod") : t(`proposals.state.${p.state}`)}
+    </span>
   );
 }
 
@@ -113,7 +131,7 @@ function ActionFacts({ a }: { a: ActionJson }) {
   }
   if (rows.length === 0) return null;
   return (
-    <dl className="facts">
+    <dl className="details">
       {rows.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
@@ -167,12 +185,17 @@ export function ProposalsPage() {
       {list.isSuccess && items.length === 0 && <p className="muted">{t("proposals.empty")}</p>}
       <ul className="proposals">
         {items.map((p) => (
-          <li key={p.seq} className="card">
-            <Link to={`/proposals/${String(p.seq)}`}>{t("proposals.detail", { seq: p.seq })}</Link>{" "}
-            <ProposalSummary p={p} />
-            <div className="small">
-              <span className={`pill pill-${p.state}`}>{t(`proposals.state.${p.state}`)}</span>
-              {p.canApprove && <span className="flag you">{t("proposals.youCanApprove")}</span>}
+          <li key={p.seq} className="card linked">
+            <div className="proposal-head">
+              <ProposalSummary p={p}>
+                <Link to={`/proposals/${String(p.seq)}`}>
+                  {t("proposals.detail", { seq: p.seq })}
+                </Link>
+              </ProposalSummary>
+              <div className="pills">
+                {p.canApprove && <span className="flag you">{t("proposals.youCanApprove")}</span>}
+                <StatePill p={p} />
+              </div>
             </div>
             <Requirements p={p} />
           </li>
@@ -201,41 +224,47 @@ export function ProposalPage() {
   const account = actionAccount(p.action);
   const live = p.state === "open" || p.state === "ready";
   const mayCancel = live && (me?.personId === p.proposerPerson || me?.role === "MANAGER");
+  const executors = executorRoles(p.action);
+  const mayExecute = me !== null && executors.includes(me.role);
   const ref = { proposalSeq: p.seq };
 
   return (
     <main className="page narrow">
-      <h1>{t("proposals.detail", { seq: p.seq })}</h1>
-      <p>
-        <ProposalSummary p={p} />
-      </p>
-      <ActionFacts a={p.action} />
-      <dl className="facts">
-        <dt>{t("proposals.status")}</dt>
-        <dd data-testid="proposal-state">{t(`proposals.state.${p.state}`)}</dd>
-      </dl>
-      <p className="small">{t("proposals.proposedBy", { keyId: p.proposerKey })}</p>
-      {p.eta > p.proposedAt && (
-        <p data-testid="eta">
-          {t("proposals.executesAfter", { time: formatDateTime(p.eta, locale) })}
-        </p>
-      )}
-      <p className="small muted">
-        {t("proposals.expiresAt", { time: formatDateTime(p.expiresAt, locale) })}
-      </p>
-      <Requirements p={p} />
+      <header className="page-head">
+        <h1>{t("proposals.detail", { seq: p.seq })}</h1>
+        <StatePill p={p} testId="proposal-state" />
+      </header>
+      <section className="card proposal-detail">
+        <ProposalSummary p={p}>
+          {account !== undefined && <Link to={`/accounts/${account}`}>{t("account.title")}</Link>}
+        </ProposalSummary>
+        <ActionFacts a={p.action} />
+        <h2>{t("nav.inbox")}</h2>
+        <Requirements p={p} />
+        <div className="timeline small muted">
+          <p>{t("proposals.proposedBy", { keyId: p.proposerKey })}</p>
+          {p.eta > p.proposedAt && (
+            <p data-testid="eta">
+              {t("proposals.executesAfter", { time: formatDateTime(p.eta, locale) })}
+            </p>
+          )}
+          <p>{t("proposals.expiresAt", { time: formatDateTime(p.expiresAt, locale) })}</p>
+        </div>
+      </section>
       {live && p.vetoBy.length > 0 && (
         <p className="banner banner-info">{t("proposals.vetoNotice")}</p>
       )}
-      {account !== undefined && (
-        <p>
-          <Link to={`/accounts/${account}`}>{t("account.title")}</Link>
+      {p.state === "ready" && !mayExecute && (
+        <p className="banner banner-info">
+          {t("proposals.executeBy", {
+            roles: executors.map((r) => t(`role.${r}`)).join(", "),
+          })}
         </p>
       )}
       <IntentStatus state={intent.state} />
       {live && (
         <NeedsSigner>
-          <div className="row">
+          <div className="row decide">
             {p.canApprove && (
               <button
                 type="button"
@@ -246,7 +275,7 @@ export function ProposalPage() {
                 {t("proposals.approve")}
               </button>
             )}
-            {p.state === "ready" && (
+            {p.state === "ready" && mayExecute && (
               <button
                 type="button"
                 className="primary"

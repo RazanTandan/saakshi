@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import type { MemberDetail, MemberSummary, StaffListItem } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
 import { DateTime, ErrorText, Field, Loading, shortRef } from "../ui/common.tsx";
+import { Icon } from "../ui/icons.tsx";
 
 export const RELATIONSHIPS = [
   "SELF",
@@ -110,7 +111,7 @@ function RelatedParties({ member }: { member: MemberDetail }) {
 
 export function MembersPage() {
   const { t } = useTranslation();
-  const { api } = useSession();
+  const { api, demo } = useSession();
   const [q, setQ] = useState("");
   const term = q.trim();
   const search = useQuery({
@@ -132,11 +133,36 @@ export function MembersPage() {
           }}
         />
       </Field>
+      {term.length < 2 && (
+        <section className="empty">
+          <Icon name="members" />
+          <h2>{t("members.startTitle")}</h2>
+          <p>{t("members.startHint")}</p>
+          {demo !== null && demo.cards.length > 0 && (
+            <>
+              <p className="muted">{t("members.tryOne")}</p>
+              <div className="row">
+                {demo.cards.map((c) => (
+                  <button
+                    key={c.fullName}
+                    type="button"
+                    onClick={() => {
+                      setQ(c.fullName);
+                    }}
+                  >
+                    {c.fullName}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
       {search.isFetching && <Loading />}
       <ErrorText error={search.error} />
       {search.data?.items.length === 0 && <p className="muted">{t("members.noResults")}</p>}
       {(search.data?.items.length ?? 0) > 0 && (
-        <table>
+        <table className="linked-rows">
           <thead>
             <tr>
               <th scope="col">{t("members.memberNo")}</th>
@@ -179,41 +205,56 @@ export function MemberPage() {
   const m = member.data;
   return (
     <main className="page">
-      <h1>
-        {m.fullName} <span className="muted">{m.memberNo}</span>
-      </h1>
-      <dl className="facts">
-        <dt>{t("members.accountStatus")}</dt>
-        <dd>{t(`account.status.${m.status}`)}</dd>
-        <dt>{t("members.nid")}</dt>
-        <dd>{m.nidMasked}</dd>
-        <dt>{t("members.phone")}</dt>
-        <dd>{m.phone ?? "-"}</dd>
-        <dt>{t("money.accountRef")}</dt>
-        <dd>
-          <code>{shortRef(m.accountRef)}</code>
-        </dd>
-      </dl>
-      {m.status === "OPEN" ? (
-        <div className="row">
-          <Link className="button" to={`/accounts/${m.accountRef}`}>
-            {t("account.title")}
-          </Link>
-          <Link className="button" to={`/deposit?account=${m.accountRef}`}>
-            {t("nav.deposit")}
-          </Link>
-          <Link className="button" to={`/withdraw?account=${m.accountRef}`}>
-            {t("nav.withdraw")}
-          </Link>
-          {lends && (
-            <Link className="button" to={`/loans/new?member=${m.id}`}>
-              {t("loan.title")}
-            </Link>
-          )}
+      <header className="page-head">
+        <div>
+          <h1>{m.fullName}</h1>
+          <p className="page-sub">
+            {m.memberNo}{" "}
+            <span className={`pill pill-${m.status.toLowerCase()}`}>
+              {t(`account.status.${m.status}`)}
+            </span>
+          </p>
         </div>
-      ) : (
-        <p className="banner banner-info">{t("account.notFound")}</p>
-      )}
+        {m.status === "OPEN" && (
+          <div className="row">
+            <Link className="button primary" to={`/accounts/${m.accountRef}`}>
+              {t("account.title")}
+            </Link>
+            {me?.role !== "BOARD" && (
+              <>
+                <Link className="button" to={`/deposit?account=${m.accountRef}`}>
+                  {t("nav.deposit")}
+                </Link>
+                <Link className="button" to={`/withdraw?account=${m.accountRef}`}>
+                  {t("nav.withdraw")}
+                </Link>
+              </>
+            )}
+            {lends && (
+              <Link className="button" to={`/loans/new?member=${m.id}`}>
+                {t("loan.title")}
+              </Link>
+            )}
+          </div>
+        )}
+      </header>
+      {m.status !== "OPEN" && <p className="banner banner-info">{t("account.notFound")}</p>}
+      <dl className="card details">
+        <div>
+          <dt>{t("members.nid")}</dt>
+          <dd>{m.nidMasked}</dd>
+        </div>
+        <div>
+          <dt>{t("members.phone")}</dt>
+          <dd>{m.phone ?? "-"}</dd>
+        </div>
+        <div>
+          <dt>{t("money.accountRef")}</dt>
+          <dd>
+            <code>{shortRef(m.accountRef)}</code>
+          </dd>
+        </div>
+      </dl>
       <RelatedParties member={m} />
     </main>
   );

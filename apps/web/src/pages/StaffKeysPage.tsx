@@ -50,14 +50,14 @@ function StaffRow({ s, openGov }: { s: StaffListItem; openGov: ProposalView[] })
     });
 
   return (
-    <tr aria-label={s.displayName}>
-      <td>
+    <tr role="row" aria-label={s.displayName}>
+      <td role="cell">
         {s.displayName}
         <br />
         <span className="small muted">{s.username}</span>
       </td>
-      <td>{t(`role.${s.role}`)}</td>
-      <td data-testid="key-status">
+      <td role="cell">{t(`role.${s.role}`)}</td>
+      <td role="cell" data-testid="key-status">
         {t(`keys.keyStatus.${s.keyStatus}`)}
         {s.keyId !== null && (
           <>
@@ -66,7 +66,7 @@ function StaffRow({ s, openGov }: { s: StaffListItem; openGov: ProposalView[] })
           </>
         )}
       </td>
-      <td>
+      <td role="cell">
         {open !== undefined ? (
           <Link to={`/proposals/${String(open.seq)}`}>{t("keys.open", { seq: open.seq })}</Link>
         ) : intent.state.phase === "idle" || intent.state.phase === "error" ? (
@@ -134,18 +134,24 @@ export function StaffKeysPage() {
       {(staff.isPending || live.isPending) && <Loading />}
       <ErrorText error={staff.error ?? live.error} />
       {staff.isSuccess && live.isSuccess && (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t("keys.person")}</th>
-              <th scope="col">{t("keys.role")}</th>
-              <th scope="col">{t("keys.status")}</th>
-              <th scope="col">
+        <table role="table" className="stacked">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">
+                {t("keys.person")}
+              </th>
+              <th role="columnheader" scope="col">
+                {t("keys.role")}
+              </th>
+              <th role="columnheader" scope="col">
+                {t("keys.status")}
+              </th>
+              <th role="columnheader" scope="col">
                 <span className="visually-hidden">{t("proposals.status")}</span>
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {staff.data.items.map((s) => (
               <StaffRow key={s.id} s={s} openGov={live.data} />
             ))}

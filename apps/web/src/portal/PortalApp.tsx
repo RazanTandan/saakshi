@@ -354,22 +354,26 @@ function Account({ view }: { view: AccountView }) {
       </h2>
       {view.status === "NONE" && <p>{t("portal.noneHint")}</p>}
       {(view.status === "OPEN" || view.status === "CLOSED") && (
-        <dl className="facts big">
-          <dt>{t("account.balance")}</dt>
-          <dd data-testid="portal-balance">
-            <Money paisa={view.balance} />
-          </dd>
-          <dt>{t("account.available")}</dt>
-          <dd data-testid="portal-available">
-            <Money paisa={view.available} />
-          </dd>
+        <dl className="card balance">
+          <div>
+            <dt>{t("account.balance")}</dt>
+            <dd data-testid="portal-balance">
+              <Money paisa={view.balance} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("account.available")}</dt>
+            <dd data-testid="portal-available">
+              <Money paisa={view.available} />
+            </dd>
+          </div>
           {view.holds > 0n && (
-            <>
+            <div>
               <dt>{t("account.held")}</dt>
               <dd>
                 <Money paisa={view.holds} />
               </dd>
-            </>
+            </div>
           )}
         </dl>
       )}

@@ -810,19 +810,23 @@ function ProposalCard({
       id={`proposal-${String(p.seq)}`}
       aria-label={t("proposals.detail", { seq: p.seq })}
     >
-      <p>
-        <strong>{t("proposals.detail", { seq: p.seq })}</strong> ·{" "}
-        <strong>{t(`proposals.action.${p.action.type}`)}</strong>{" "}
-        {amount !== undefined && <Money paisa={amount} />}{" "}
-        {account !== undefined && <code>{shortRef(account)}</code>}{" "}
-        {keyId !== undefined && <code>{keyId}</code>}{" "}
-        {p.flags.map((f) => (
-          <span key={f} className="flag">
-            {t(`proposals.flag.${f}`)}
-          </span>
-        ))}
-      </p>
-      <p className="small">
+      <div className="summary">
+        <p className="summary-main">
+          <strong>{t(`proposals.action.${p.action.type}`)}</strong>{" "}
+          {amount !== undefined && <Money paisa={amount} />}
+        </p>
+        <p className="summary-meta">
+          <strong>{t("proposals.detail", { seq: p.seq })}</strong>{" "}
+          {account !== undefined && <code>{shortRef(account)}</code>}{" "}
+          {keyId !== undefined && <code>{keyId}</code>}{" "}
+          {p.flags.map((f) => (
+            <span key={f} className="flag">
+              {t(`proposals.flag.${f}`)}
+            </span>
+          ))}
+        </p>
+      </div>
+      <p className="small muted">
         {t("oversight.proposedAt")} <DateTime value={p.proposedAt} /> · {p.proposerKey}
       </p>
       {p.status !== "OPEN" && (
@@ -842,7 +846,7 @@ function ProposalCard({
         })}
       </ul>
       {timelocked && (
-        <p className="small" data-testid="veto-window">
+        <p className="small muted" data-testid="veto-window">
           {p.vetoBy.length > 0
             ? t("oversight.vetoUntil", { roles: p.vetoBy.map((r) => t(`role.${r}`)).join(", ") })
             : t("proposals.executesAfter", { time: "" })}{" "}
@@ -851,7 +855,7 @@ function ProposalCard({
       )}
       <ActionStatus state={action.state} total={ctx.e.witnesses.length} />
       {action.possible && !done && (mayApprove || mayVeto) && (
-        <div className="row">
+        <div className="row decide">
           {mayApprove && (
             <button
               type="button"

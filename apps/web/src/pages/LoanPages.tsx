@@ -198,21 +198,34 @@ export function LoanRow({ loan, canRepay }: { loan: LoanView; canRepay: boolean 
       amountPaisa: paisa.toString(),
       source,
     });
-    if (outcome?.status === "committed") setAmountText("");
+    if (outcome?.status === "committed") {
+      setAmountText("");
+      setTouched(false);
+    }
   }
 
   return (
     <li className="card" aria-label={t("loan.one", { id: shortRef(loan.loanId) })}>
-      <p>
-        <code>{shortRef(loan.loanId)}</code> · {t("loan.principal")}{" "}
-        <Money paisa={loan.principal} /> · {t("loan.outstanding")}{" "}
-        <strong data-testid="loan-outstanding">
-          <Money paisa={loan.outstanding} />
-        </strong>
+      <p className="small muted">
+        <code>{shortRef(loan.loanId)}</code>
       </p>
+      <dl className="details">
+        <div>
+          <dt>{t("loan.outstanding")}</dt>
+          <dd data-testid="loan-outstanding">
+            <Money paisa={loan.outstanding} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t("loan.principal")}</dt>
+          <dd>
+            <Money paisa={loan.principal} />
+          </dd>
+        </div>
+      </dl>
       {canRepay && open && (
         <NeedsSigner>
-          <form className="row" onSubmit={(e) => void submit(e)}>
+          <form className="row repay" onSubmit={(e) => void submit(e)}>
             <AmountField
               value={amountText}
               onChange={setAmountText}

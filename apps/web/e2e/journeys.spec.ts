@@ -109,7 +109,7 @@ for (const locale of ["en", "ne"] as const) {
     await s.nav("nav.proposals").click();
     await s.act(shortRef, "approve");
     await expect(s.page.getByTestId("eta")).toBeVisible();
-    await expect(s.page.getByTestId("proposal-state")).toHaveText(t("proposals.state.open"));
+    await expect(s.page.getByTestId("proposal-state")).toHaveText(t("proposals.waitingPeriod"));
     await expect(s.page.getByText(t("proposals.vetoNotice"))).toBeVisible();
     await expect(s.page.getByRole("button", { name: t("proposals.execute") })).toHaveCount(0);
     await s.axe();

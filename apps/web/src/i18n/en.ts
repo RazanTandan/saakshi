@@ -101,6 +101,7 @@ export const en = {
     waiting: "Waiting for witnesses",
     witnesses: "Witnesses online",
     start: "Start something",
+    ledger: "Ledger status",
     do: {
       deposit: "Record cash paid in",
       withdraw: "Pay out, or ask for approval",
@@ -114,6 +115,9 @@ export const en = {
     searchLabel: "Search members",
     searchHint: "Name or member number",
     noResults: "No members found.",
+    startTitle: "Find a member",
+    startHint: "Type at least 2 letters of a name, or a full member number such as M-000001.",
+    tryOne: "Or try one of the demo members:",
     memberNo: "Member no.",
     name: "Name",
     accountStatus: "Account",
@@ -209,6 +213,8 @@ export const en = {
     youCanApprove: "Waiting for you",
     filter: "Show",
     detail: "Proposal #{{seq}}",
+    executeBy: "Approved. It still has to be executed by: {{roles}}.",
+    waitingPeriod: "Approved, in waiting period",
     vetoNotice: "The regulator or auditor can veto this proposal until it executes.",
     state: {
       open: "Waiting for approvals",
