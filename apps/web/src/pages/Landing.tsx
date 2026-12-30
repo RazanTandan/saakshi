@@ -112,21 +112,19 @@ export function Landing({
       <main>
         <section id="problem" className="wrap" aria-labelledby="problem-title">
           <div className="problem-head">
-            <div>
-              <h2 id="problem-title">{text.problemTitle}</h2>
-              <p>{text.problemLead}</p>
-            </div>
-            <div className="facts-row">
-              {text.facts.map((f) => (
-                <p key={f.href}>
-                  <strong>{f.figure}</strong>
-                  {f.text}{" "}
-                  <a href={f.href} rel="noreferrer">
-                    {f.source}
-                  </a>
-                </p>
-              ))}
-            </div>
+            <h2 id="problem-title">{text.problemTitle}</h2>
+            <p>{text.problemLead}</p>
+          </div>
+          <div className="facts-row">
+            {text.facts.map((f) => (
+              <p key={f.href}>
+                <strong>{f.figure}</strong>
+                <span>{f.text}</span>{" "}
+                <a href={f.href} rel="noreferrer">
+                  {f.source}
+                </a>
+              </p>
+            ))}
           </div>
           <table className="solves">
             <thead>
@@ -139,7 +137,12 @@ export function Landing({
               {text.solves.map((s) => (
                 <tr key={s.problem}>
                   <th scope="row">{s.problem}</th>
-                  <td>{s.answer}</td>
+                  <td>
+                    <div className="answer">
+                      <Icon name="check" />
+                      <span>{s.answer}</span>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
