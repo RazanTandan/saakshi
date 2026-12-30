@@ -7,6 +7,7 @@ services:
     name: saakshi
     runtime: docker
     plan: free
+    region: singapore # next to the Neon databases; cannot be changed once the service exists
     dockerfilePath: ./Dockerfile
     healthCheckPath: /v1/health/live # never touches the databases, so Neon can scale to zero
     autoDeployTrigger: commit
