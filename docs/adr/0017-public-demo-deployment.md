@@ -94,10 +94,10 @@ That is enough for a demo, and it is why the reset is nightly. The M8 finding st
 - the demo booted on empty Neon databases and seeded its 49 entries, and all three witnesses held them;
 - a signed deposit was committed 1.6 s after it was sent (one sample), and the portal's verification code confirmed the new balance from two witnesses;
 - the server process used 116 MB (resident) shortly after boot;
-- a reset without the token was refused.
+- a reset without the token was refused;
+- the nightly job, run by hand, archived the last checkpoint to the `checkpoints` branch and reset the demo, so `DROP SCHEMA` works on Neon: the new log had its 49 entries on all three witnesses.
 
 **Not verified yet:**
 
-- a reset on the live service, which runs `DROP SCHEMA` on Neon itself (the smoke test checks it on Postgres 17 with an ordinary owner role, in CI and locally);
 - the Codespaces configuration;
 - over a few days: memory on Render, Neon scaling to zero, and a $0 bill. The runbook (§8) lists the checks.
