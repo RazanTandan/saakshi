@@ -67,6 +67,7 @@ export interface Secrets {
   witnessSecretKeys?: Record<string, string> | undefined;
   piiEncKey?: string | undefined;
   piiHmacKey?: string | undefined;
+  witnessOperatorTokens?: Record<string, string> | undefined;
 }
 
 /** Env vars win over the dev secrets file (.local/secrets.json). */
@@ -80,7 +81,13 @@ export function loadSecrets(env: Env): Secrets {
     const m = /^WITNESS_SECRET_KEY_([A-Z0-9_]+)$/.exec(k);
     if (m?.[1] !== undefined && v !== undefined) witnessSecretKeys[m[1].toLowerCase()] = v;
   }
+  const witnessOperatorTokens = { ...fromFile.witnessOperatorTokens };
+  for (const [k, v] of Object.entries(env)) {
+    const m = /^WITNESS_OPERATOR_TOKEN_([A-Z0-9_]+)$/.exec(k);
+    if (m?.[1] !== undefined && v !== undefined) witnessOperatorTokens[m[1].toLowerCase()] = v;
+  }
   return {
+    witnessOperatorTokens,
     sequencerSecretKey: env["SEQUENCER_SECRET_KEY"] ?? fromFile.sequencerSecretKey,
     witnessSecretKeys,
     piiEncKey: env["PII_ENC_KEY"] ?? fromFile.piiEncKey,
@@ -239,6 +246,33 @@ async function fetchJson(url: string): Promise<unknown> {
   return res.json();
 }
 
+function positiveInt(env: Env, name: string): number | undefined {
+  const text = env[name];
+  if (text === undefined) return undefined;
+  if (!/^[1-9][0-9]{0,8}$/.test(text)) {
+    throw new ConfigurationError(`${name} must be a positive whole number`);
+  }
+  return Number(text);
+}
+
+/** WITNESS_READ_LIMIT_PER_IP: reads per IP per minute, on each witness. */
+function readLimitOption(env: Env): { readLimitPerIp?: number } {
+  const limit = positiveInt(env, "WITNESS_READ_LIMIT_PER_IP");
+  return limit === undefined ? {} : { readLimitPerIp: limit };
+}
+
+/** Null (dashboard closed) when no token is set: a missing token must not mean open to all. */
+function operatorToken(secrets: Secrets, id: string): { token: string } | null {
+  const token = secrets.witnessOperatorTokens?.[id];
+  if (token === undefined) return null;
+  if (!/^[\x21-\x7e]{32,}$/.test(token)) {
+    throw new ConfigurationError(
+      `WITNESS_OPERATOR_TOKEN_${id.toUpperCase()} must be at least 32 characters, without spaces`,
+    );
+  }
+  return { token };
+}
+
 /**
  * The built web app: WEB_ROOT, else apps/web/dist when it has been built. WEB_ROOT=off serves
  * no app (API only).
@@ -333,11 +367,18 @@ async function startWith(
       env["DATABASE_URL"] ?? dbUrl(`w_${id}`),
       closers,
     );
-    const app = await buildWitnessApp(
-      witness,
-      loggerOptions(env) as boolean,
-      portalRootOption(env),
-    );
+    const token = operatorToken(secrets, id);
+    const app = await buildWitnessApp(witness, loggerOptions(env) as boolean, {
+      ...portalRootOption(env),
+      ...readLimitOption(env),
+      operatorToken: token,
+      trustProxyHops: positiveInt(env, "TRUST_PROXY_HOPS") ?? 0,
+    });
+    if (token === null) {
+      app.log.warn(
+        `WITNESS_OPERATOR_TOKEN_${id.toUpperCase()} is not set: the oversight dashboard is closed`,
+      );
+    }
     witness.startGossip(gossipMs, (url) => fetchJson(`${url}/v1/checkpoint`));
     return {
       app,
@@ -433,6 +474,7 @@ async function startWith(
         publicUrls,
         sequencerUrl: "", // the oversight app submits to this same origin
         ...portalRootOption(env),
+        ...readLimitOption(env),
       });
       w.startGossip(gossipMs, async (url) => byUrl.get(url)?.latestCheckpoint()?.json ?? null);
     }

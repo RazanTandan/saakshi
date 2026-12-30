@@ -10,7 +10,7 @@
 import { base64urlnopad } from "@scure/base";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import type { Proposal } from "@saakshi/rules";
-import { Api } from "../lib/api.ts";
+import { Api, ApiError } from "../lib/api.ts";
 import { parseKeyFile, type KeyFile } from "../lib/keystore.ts";
 import { signIntent, type SignedIntent, type Signer } from "../lib/signer.ts";
 
@@ -26,6 +26,8 @@ export interface OversightConfig {
   /** "" when the sequencer is this same origin (co-hosted); null when not configured. */
   sequencerUrl: string | null;
   proposalTtlSec: number | null;
+  /** True for a standalone witness: its dashboard endpoints need the operator token. */
+  operatorTokenRequired?: boolean;
 }
 
 /** Absolute URLs, resolved against the page (witness URLs may be relative when co-hosted). */
@@ -77,7 +79,8 @@ export class KeyRefusedError extends Error {
   }
 }
 
-export type FetchJson = (url: string) => Promise<unknown>;
+/** `token`: this witness's operator token, sent as a Bearer token. Never sent anywhere else. */
+export type FetchJson = (url: string, token?: string) => Promise<unknown>;
 
 /**
  * Checks a key against this witness's registry: it must be ACTIVE, hold exactly this public
@@ -91,8 +94,10 @@ export async function identify(
   let info: KeyInfo;
   try {
     info = (await fetchJson(`${self}v1/keys/${encodeURIComponent(file.keyId)}`)) as KeyInfo;
-  } catch {
-    throw new KeyRefusedError("unknown");
+  } catch (err) {
+    // Only the witness's own "no such key" says anything about the key.
+    if (err instanceof ApiError && err.status === 404) throw new KeyRefusedError("unknown");
+    throw err;
   }
   if (info.status !== "ACTIVE") throw new KeyRefusedError("revoked");
   if (base64urlnopad.encode(ed25519.getPublicKey(file.secretKey)) !== info.publicKey) {
@@ -104,6 +109,19 @@ export async function identify(
 }
 
 export { parseKeyFile };
+
+const tokenKey = (self: string) => `saakshi.operator-token:${self}`;
+
+/** The operator token, kept for this browser tab only (sessionStorage), per witness. */
+export const operatorTokens = {
+  get: (self: string): string | null => sessionStorage.getItem(tokenKey(self)),
+  set: (self: string, token: string): void => {
+    sessionStorage.setItem(tokenKey(self), token);
+  },
+  clear: (self: string): void => {
+    sessionStorage.removeItem(tokenKey(self));
+  },
+};
 
 /** The witness's proposals are its replay's own objects, as JSON (money as strings). */
 export type WitnessProposal = Omit<Proposal, "action"> & {

@@ -317,6 +317,13 @@ export const en = {
     servedBy: "This page comes from the {{witness}} witness, not from the cooperative.",
     unavailable: "The witness could not be reached. Try again later.",
     lock: "Lock",
+    tokenTitle: "Enter this witness's operator token",
+    tokenWhy:
+      "This witness shows its dashboard only to its own organisation. Whoever runs the witness can give you the token.",
+    tokenLabel: "Operator token",
+    tokenHint: "Kept in this browser tab only, and sent only to this witness.",
+    tokenSubmit: "Continue",
+    tokenRefused: "This witness did not accept that token.",
     signInTitle: "Sign in with your key",
     signInWhy:
       "Regulators, auditors and governors sign with their own key in this browser. The key is checked against this witness's copy of the ledger and never leaves this device.",

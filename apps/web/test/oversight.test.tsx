@@ -8,14 +8,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { inject } from "vitest";
 import { createI18n } from "../src/i18n/index.ts";
+import { ApiError } from "../src/lib/api.ts";
 import { keyStore } from "../src/lib/keystore.ts";
 import { ulid } from "../src/lib/signer.ts";
+import type { FetchJson } from "../src/oversight/client.ts";
 import { defaultFetchJson, OversightApp } from "../src/oversight/OversightApp.tsx";
 import { keyFileOf } from "./client.ts";
 import { openMember, StaffApi, type Member } from "./staff-api.ts";
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
 });
 
 const SLOW = { timeout: 20_000 };
@@ -50,7 +53,7 @@ async function witnessSees(seq: number): Promise<void> {
   );
 }
 
-async function renderOversight(locale: "en" | "ne" = "en") {
+async function renderOversight(locale: "en" | "ne" = "en", fetchJson?: FetchJson) {
   const i18n = await createI18n(locale);
   const user = userEvent.setup();
   render(
@@ -59,6 +62,7 @@ async function renderOversight(locale: "en" | "ne" = "en") {
       pageUrl={`${inject("apiBase")}/w/regulator/oversight/`}
       kdfIterations={1_000}
       pollMs={300}
+      {...(fetchJson === undefined ? {} : { fetchJson })}
     />,
   );
   return user;
@@ -222,6 +226,43 @@ describe("oversight app (step 7.5)", () => {
       expect(table.textContent).toContain("Rs 1.23");
     },
   );
+
+  it("a standalone witness: asks for its operator token first, and again once it changes", async () => {
+    // This network is co-hosted (no token), so a standalone witness's checks are put in front.
+    let token = "first-token";
+    const sent: (string | undefined)[] = [];
+    const standalone: FetchJson = async (url, given) => {
+      if (/\/v1\/(summary|proposals|alerts)$/.test(url)) {
+        sent.push(given);
+        if (given !== token) throw new ApiError(401, {});
+      } else {
+        expect(given).toBeUndefined(); // the token goes nowhere it is not needed
+      }
+      const body = (await defaultFetchJson(url)) as Record<string, unknown>;
+      return url.endsWith("/v1/network") ? { ...body, operatorTokenRequired: true } : body;
+    };
+    const user = await renderOversight("en", standalone);
+    const field = await screen.findByLabelText(/^Operator token/);
+    expect(screen.queryByRole("heading", { name: "Sign in with your key" })).toBeNull();
+    await user.type(field, "wrong");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("This witness did not accept that token.")).toBeDefined();
+    await user.clear(field);
+    await user.type(field, "first-token");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await importKey(user, "regulator1");
+    expect(await screen.findByTestId("summary", {}, SLOW)).toBeDefined();
+    expect(sent.slice(0, 2)).toEqual(["wrong", "first-token"]);
+
+    // A reload in the same tab does not ask again; a token the witness replaced is asked for.
+    cleanup();
+    await renderOversight("en", standalone);
+    expect(await screen.findByRole("heading", { name: "Sign in with your key" })).toBeDefined();
+    await importKey(user, "regulator1");
+    expect(await screen.findByTestId("summary", {}, SLOW)).toBeDefined();
+    token = "second-token";
+    expect(await screen.findByLabelText(/^Operator token/, {}, SLOW)).toBeDefined();
+  });
 
   it("speaks Nepali", async () => {
     await renderOversight("ne");

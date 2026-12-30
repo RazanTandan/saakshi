@@ -48,6 +48,8 @@ curl http://127.0.0.1:4103/v1/checkpoint      # each witness answers for itself
 
 **Checked with Docker Desktop on 2026-12-26:** GENESIS sealed, 160 signed entries committed with 3 of 3 cosignatures and verified, the state kept across container restarts, and no party's database login can connect to another party's database. **Not wired:** the member portal and oversight app that each witness serves are given the witnesses' container addresses (`http://witness-auditor:4100`), which a browser cannot reach. Use the co-hosted setup (§1) or the demo (§8) for the web apps.
 
+**The oversight app of a standalone witness asks for that witness's operator token** before the key file. `pnpm setup:local` puts one per witness in `.local/secrets.json` (`witnessOperatorTokens`). To replace a token, change it and restart the witness; open dashboards then ask for the new one.
+
 `DEMO_MODE=true` (with `MODE=cohosted`) runs the public demo: personas instead of passwords, a seeded log, and a token-protected reset (§8, ADR-0017).
 
 ## 3. Environment variables
@@ -67,6 +69,9 @@ curl http://127.0.0.1:4103/v1/checkpoint      # each witness answers for itself
 | `GOSSIP_INTERVAL_MS`                              | `10000`                                              | How often witnesses compare checkpoints with each other                                                                                                                      |
 | `INTENT_LIMIT_PER_KEY`                            | `120`                                                | Intents per signing key per minute. Raise only for load tests                                                                                                                |
 | `LOGIN_LIMIT_PER_IP`                              | `5`                                                  | Login attempts per IP per minute. Raise only for tests on one machine                                                                                                        |
+| `WITNESS_READ_LIMIT_PER_IP`                       | `60`                                                 | Reads per IP per minute, on each witness. Raise only for load tests, or tests on one machine                                                                                 |
+| `WITNESS_OPERATOR_TOKEN_<ID>`                     | from `SECRETS_FILE`                                  | `MODE=witness` only. At least 32 characters: opens this witness's oversight dashboard (ADR-0018). Unset: the dashboard stays closed                                          |
+| `TRUST_PROXY_HOPS`                                | `0`                                                  | `MODE=witness` only. Reverse proxies in front of the witness; without it all their visitors share one read limit                                                             |
 | `WEB_ROOT`                                        | `apps/web/dist` if built                             | Folder of the built staff app served at `/`; `off` serves only the API                                                                                                       |
 | `PORTAL_ROOT`                                     | `apps/web/dist-portal` if built                      | Folder of the built member portal and oversight app, served by every witness at `/portal/` and `/oversight/`; `off` disables both                                            |
 | `SECURE_COOKIES`                                  | `true`                                               | Set `false` only for plain-HTTP local runs                                                                                                                                   |

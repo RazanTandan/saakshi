@@ -21,3 +21,4 @@ Short records of significant decisions: context, decision, consequences. Format:
 | [0015](0015-loans-oversight-and-governance.md)                    | Loans, the oversight app, vetoes and key governance           | Accepted |
 | [0016](0016-evaluation-harness.md)                                | The evaluation harness                                        | Accepted |
 | [0017](0017-public-demo-deployment.md)                            | The public demo deployment                                    | Accepted |
+| [0018](0018-witness-read-limits-and-operator-token.md)            | Witness read limits and the operator token                    | Accepted |

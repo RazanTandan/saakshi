@@ -31,6 +31,7 @@ import {
   endpoints,
   identify,
   KeyRefusedError,
+  operatorTokens,
   parseKeyFile,
   sequencerApi,
   signVeto,
@@ -51,8 +52,12 @@ export const VETO_REASONS = [
   "DOCUMENTS_MISSING",
 ] as const;
 
-export const defaultFetchJson: FetchJson = async (url) => {
-  const res = await fetch(url, { credentials: "omit", cache: "no-store" });
+export const defaultFetchJson: FetchJson = async (url, token) => {
+  const res = await fetch(url, {
+    credentials: "omit",
+    cache: "no-store",
+    ...(token === undefined ? {} : { headers: { authorization: `Bearer ${token}` } }),
+  });
   if (!res.ok) throw new ApiError(res.status, { code: `http-${String(res.status)}` });
   return (await res.json()) as unknown;
 };
@@ -105,6 +110,8 @@ function Oversight({
 }: Omit<OversightProps, "i18n">) {
   const { t } = useTranslation();
   const [session, setSession] = useState<Session | null>(null);
+  const self = new URL("../", pageUrl).href;
+  const [token, setToken] = useState<string | null>(() => operatorTokens.get(self));
   const config = useQuery({
     queryKey: ["network"],
     queryFn: async () =>
@@ -165,7 +172,15 @@ function Oversight({
             <p className="small muted">
               {t("oversight.servedBy", { witness: t(`portal.witness.${ctx.config.self}`) })}
             </p>
-            {session === null ? (
+            {ctx.config.operatorTokenRequired === true && token === null ? (
+              <OperatorToken
+                ctx={ctx}
+                onToken={(accepted) => {
+                  operatorTokens.set(self, accepted);
+                  setToken(accepted);
+                }}
+              />
+            ) : session === null ? (
               <SignIn
                 ctx={ctx}
                 demo={demo.data ?? null}
@@ -173,7 +188,15 @@ function Oversight({
                 onSignedIn={setSession}
               />
             ) : (
-              <Dashboard ctx={ctx} session={session} />
+              <Dashboard
+                ctx={ctx}
+                session={session}
+                token={token ?? undefined}
+                onTokenRefused={() => {
+                  operatorTokens.clear(self);
+                  setToken(null);
+                }}
+              />
             )}
           </>
         )}
@@ -192,8 +215,64 @@ function useKeyErrorText(): (err: unknown) => string {
     if (err instanceof WrongPasswordError) return t("key.wrongPassword");
     if (err instanceof KeyRefusedError) return t(`oversight.refused.${err.reason}`);
     if (err instanceof ApiError && err.status === 409) return t("demo.keyGone");
+    if (err instanceof ApiError && err.status === 429) return t("rejection.rate-limited");
     return t("common.unknownError", { message: err instanceof Error ? err.message : String(err) });
   };
+}
+
+/**
+ * A standalone witness shows its dashboard only to its operator's people (Spec 03 §9). The token
+ * is checked against the witness before the key is asked for.
+ */
+function OperatorToken({ ctx, onToken }: { ctx: Ctx; onToken: (token: string) => void }) {
+  const { t } = useTranslation();
+  const errorText = useKeyErrorText();
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: SyntheticEvent) {
+    e.preventDefault();
+    const token = value.trim();
+    setBusy(true);
+    setError(null);
+    try {
+      await ctx.fetchJson(`${ctx.e.self}v1/summary`, token);
+      onToken(token);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="narrow">
+      <h1>{t("oversight.tokenTitle")}</h1>
+      <p>{t("oversight.tokenWhy")}</p>
+      {error !== null && (
+        <p className="error" role="alert">
+          {error instanceof ApiError && error.status === 401
+            ? t("oversight.tokenRefused")
+            : errorText(error)}
+        </p>
+      )}
+      <form className="card" onSubmit={(e) => void submit(e)}>
+        <Field label={t("oversight.tokenLabel")} hint={t("oversight.tokenHint")}>
+          <input
+            type="password"
+            autoComplete="off"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+            }}
+          />
+        </Field>
+        <button type="submit" className="primary" disabled={busy || !/^[!-~]+$/.test(value.trim())}>
+          {t("oversight.tokenSubmit")}
+        </button>
+      </form>
+    </section>
+  );
 }
 
 function SignIn({
@@ -396,12 +475,23 @@ function SignIn({
 // ---------------------------------------------------------------------------
 // Dashboard
 
-function Dashboard({ ctx, session }: { ctx: Ctx; session: Session }) {
+function Dashboard({
+  ctx,
+  session,
+  token,
+  onTokenRefused,
+}: {
+  ctx: Ctx;
+  session: Session;
+  token: string | undefined;
+  /** The witness no longer accepts the token (it was changed): ask for the new one. */
+  onTokenRefused: () => void;
+}) {
   const { t } = useTranslation();
   const { e, fetchJson, pollMs } = ctx;
   const summary = useQuery({
     queryKey: ["summary"],
-    queryFn: async () => (await fetchJson(`${e.self}v1/summary`)) as Summary,
+    queryFn: async () => (await fetchJson(`${e.self}v1/summary`, token)) as Summary,
     refetchInterval: pollMs,
   });
   // All proposals: the ones this person acted on stay listed, with their outcome, after they
@@ -409,7 +499,8 @@ function Dashboard({ ctx, session }: { ctx: Ctx; session: Session }) {
   const proposals = useQuery({
     queryKey: ["proposals"],
     queryFn: async () =>
-      ((await fetchJson(`${e.self}v1/proposals`)) as { proposals: WitnessProposal[] }).proposals,
+      ((await fetchJson(`${e.self}v1/proposals`, token)) as { proposals: WitnessProposal[] })
+        .proposals,
     refetchInterval: pollMs,
   });
   const [touched, setTouched] = useState<ReadonlySet<number>>(new Set());
@@ -418,9 +509,18 @@ function Dashboard({ ctx, session }: { ctx: Ctx; session: Session }) {
   };
   const alerts = useQuery({
     queryKey: ["alerts"],
-    queryFn: async () => ((await fetchJson(`${e.self}v1/alerts`)) as { alerts: Alert[] }).alerts,
-    refetchInterval: pollMs,
+    queryFn: async () =>
+      ((await fetchJson(`${e.self}v1/alerts`, token)) as { alerts: Alert[] }).alerts,
+    // Less often (the summary already carries the count), so that two open dashboards stay under
+    // a public witness's 60 reads per minute.
+    refetchInterval: pollMs * 3,
   });
+  const refused = [summary, proposals, alerts].some(
+    (q) => q.error instanceof ApiError && q.error.status === 401,
+  );
+  useEffect(() => {
+    if (refused) onTokenRefused();
+  }, [refused, onTokenRefused]);
   // Flagged first, then the newest.
   const open = (proposals.data ?? [])
     .filter((p) => p.status === "OPEN" || touched.has(p.seq))

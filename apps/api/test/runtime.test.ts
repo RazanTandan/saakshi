@@ -169,6 +169,19 @@ describe("runtime", () => {
       witnesses: { url: string }[];
     };
     expect(cfg.self).toBe("auditor");
+    // Standalone, the dashboard endpoints answer only this witness's own operator token.
+    const tokens = (
+      net.files[".local/secrets.json"] as { witnessOperatorTokens: Record<string, string> }
+    ).witnessOperatorTokens;
+    const alerts = async (token?: string) =>
+      (
+        await fetch(`http://127.0.0.1:${String(base + 1)}/v1/alerts`, {
+          headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+        })
+      ).status;
+    expect(await alerts()).toBe(401);
+    expect(await alerts(tokens["regulator"])).toBe(401);
+    expect(await alerts(tokens["auditor"])).toBe(200);
     expect(cfg.witnesses.map((w) => w.url)).toEqual(Object.values(witnessUrls));
   });
 
@@ -202,6 +215,18 @@ describe("runtime", () => {
     const { env } = writeNetwork(net);
     await expect(start({ ...env, MODE: "witness" })).rejects.toThrow(/WITNESS_ID/);
     await expect(start({ ...env, MODE: "nope" })).rejects.toThrow(ConfigurationError);
+    const witness = {
+      ...env,
+      MODE: "witness",
+      WITNESS_ID: "auditor",
+      DATABASE_URL: "pglite:memory",
+    };
+    await expect(start({ ...witness, WITNESS_OPERATOR_TOKEN_AUDITOR: "short" })).rejects.toThrow(
+      /WITNESS_OPERATOR_TOKEN_AUDITOR must be at least 32 characters/,
+    );
+    await expect(start({ ...witness, WITNESS_READ_LIMIT_PER_IP: "0" })).rejects.toThrow(
+      /WITNESS_READ_LIMIT_PER_IP must be a positive whole number/,
+    );
     await expect(
       start({ ...env, DATABASE_URL_COOP: "pglite:memory", PII_ENC_KEY: "c2hvcnQ" }),
     ).rejects.toThrow(/PII_ENC_KEY must be 32 bytes/);
@@ -213,7 +238,14 @@ describe("runtime", () => {
   it("lets environment variables override the secrets file", () => {
     const net = generateLocalNetwork({ mode: "cohosted", origin: "http://localhost:3000" });
     const { env } = writeNetwork(net);
-    const s = loadSecrets({ ...env, WITNESS_SECRET_KEY_AUDITOR: "from-env", PII_HMAC_KEY: "h" });
+    const s = loadSecrets({
+      ...env,
+      WITNESS_SECRET_KEY_AUDITOR: "from-env",
+      WITNESS_OPERATOR_TOKEN_AUDITOR: "token-from-env",
+      PII_HMAC_KEY: "h",
+    });
+    expect(s.witnessOperatorTokens?.["auditor"]).toBe("token-from-env");
+    expect(s.witnessOperatorTokens?.["regulator"]).toBeTypeOf("string");
     expect(s.witnessSecretKeys?.["auditor"]).toBe("from-env");
     expect(s.witnessSecretKeys?.["regulator"]).toBeTypeOf("string");
     expect(s.piiHmacKey).toBe("h");

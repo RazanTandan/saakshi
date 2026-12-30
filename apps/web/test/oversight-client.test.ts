@@ -10,6 +10,7 @@ import {
   sequencerApi,
   type OversightConfig,
 } from "../src/oversight/client.ts";
+import { ApiError } from "../src/lib/api.ts";
 import { signIntent } from "../src/lib/signer.ts";
 
 const config = (sequencerUrl: string | null, url = "/w/auditor"): OversightConfig => ({
@@ -61,7 +62,7 @@ describe("identify", () => {
   });
 
   it.each([
-    ["unknown", () => Promise.reject(new Error("404"))],
+    ["unknown", () => Promise.reject(new ApiError(404, {}))],
     ["revoked", reply({ role: "REGULATOR", status: "REVOKED" })],
     ["mismatch", reply({ role: "REGULATOR", status: "ACTIVE", publicKey: "A".repeat(43) })],
     ["role", reply({ role: "TELLER", status: "ACTIVE" })],
@@ -71,6 +72,14 @@ describe("identify", () => {
     );
     expect(err).toBeInstanceOf(KeyRefusedError);
     expect((err as KeyRefusedError).reason).toBe(reason);
+  });
+
+  it("does not blame the key when the witness is busy or unreachable", async () => {
+    for (const failure of [new ApiError(429, {}), new TypeError("fetch failed")]) {
+      await expect(
+        identify({ keyId: "k_x", secretKey }, "http://w/", () => Promise.reject(failure)),
+      ).rejects.toBe(failure);
+    }
   });
 });
 

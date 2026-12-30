@@ -204,6 +204,8 @@ export function generateLocalNetwork(opts: {
     ".local/secrets.json": {
       sequencerSecretKey: b64u(sequencerSk),
       witnessSecretKeys: Object.fromEntries(WITNESSES.map((id) => [id, b64u(witnessSk[id])])),
+      // Each witness operator's token for its dashboard endpoints (standalone witnesses only).
+      witnessOperatorTokens: Object.fromEntries(WITNESSES.map((id) => [id, b64u(randomBytes(32))])),
       piiEncKey: b64u(randomBytes(32)),
       piiHmacKey: b64u(randomBytes(32)),
     },

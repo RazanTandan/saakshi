@@ -29,7 +29,7 @@ Milestone 6 adds the member portal (Spec 01 J9, Spec 03 §10). A member checks t
 - The portal shows only **committed** entries. A deposit still waiting for cosignatures is not visible to the member yet; this is intended.
 - A witness operator sees which `accountRef`s are checked, and from which IP address, but not who the member is.
 - **In the co-hosted demo all witnesses share the coop's process and origin**, so the independence holds only in a separated deployment (ADR-0006, ADR-0007). The e2e test runs the separated form.
-- **Gaps found, not closed in this milestone:** Spec 03 §9 says witness reads are rate-limited (60 per minute per IP), and that `/v1/summary`, `/v1/proposals` and `/v1/alerts` need an operator token in separated mode. Neither is implemented yet; both belong with the regulator dashboard (milestone 7) and the deployment (milestone 9).
+- **Gaps found, not closed in this milestone:** Spec 03 §9 says witness reads are rate-limited (60 per minute per IP), and that `/v1/summary`, `/v1/proposals` and `/v1/alerts` need an operator token in separated mode. Neither is implemented yet; both belong with the regulator dashboard (milestone 7) and the deployment (milestone 9). **Closed in ADR-0018.**
 - The portal bundle is about 600 KB (194 KB gzip), mostly React, zod (through the rules engine) and the cryptography libraries.
 - The Nepali portal strings, like the staff app's (ADR-0013), were written by the developer and need review by a native speaker.
 - Web statement coverage is 85.4%, just above its 85% gate. The camera loop cannot run in jsdom; the end-to-end test covers it.

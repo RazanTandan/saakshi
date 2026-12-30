@@ -48,6 +48,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     PORTAL_ROOT: "off",
     INTENT_LIMIT_PER_KEY: "10000",
     LOGIN_LIMIT_PER_IP: "10000",
+    WITNESS_READ_LIMIT_PER_IP: "100000",
   };
   for (const id of WITNESSES) env[`DATABASE_URL_W_${id.toUpperCase()}`] = "pglite:memory";
   const running = await start(env);

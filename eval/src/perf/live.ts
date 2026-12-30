@@ -166,6 +166,7 @@ export class Server {
       LOG_LEVEL: "silent",
       SECURE_COOKIES: "false",
       LOGIN_LIMIT_PER_IP: "100000",
+      WITNESS_READ_LIMIT_PER_IP: "10000000",
       INTENT_LIMIT_PER_KEY: "10000000",
       WEB_ROOT: "off",
     };

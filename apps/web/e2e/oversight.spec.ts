@@ -89,6 +89,16 @@ async function oversight(
     await expect(page.locator("html")).toHaveAttribute("lang", "ne");
   }
   const t = messages(locale);
+  // A standalone witness shows its dashboard only to its own organisation: a wrong token, then
+  // the right one.
+  await expect(page.getByRole("heading", { name: t("oversight.tokenTitle") })).toBeVisible();
+  await axe(page);
+  const token = page.getByLabel(t("oversight.tokenLabel"));
+  await token.fill("not-the-token");
+  await page.getByRole("button", { name: t("oversight.tokenSubmit") }).click();
+  await expect(page.getByRole("alert")).toHaveText(t("oversight.tokenRefused"));
+  await token.fill(net.operatorTokens[witness]);
+  await page.getByRole("button", { name: t("oversight.tokenSubmit") }).click();
   await expect(page.getByRole("heading", { name: t("oversight.signInTitle") })).toBeVisible();
   await axe(page);
   const form = page.locator("form", {

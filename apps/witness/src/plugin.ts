@@ -4,6 +4,7 @@
  */
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
 import { b64, b64url, signedCheckpointToJson } from "@saakshi/tlog";
+import { bearerMatches, DEFAULT_READ_LIMIT_PER_IP, ReadLimiter } from "./access.ts";
 import { registerPortal } from "./portal.ts";
 import type { Reply, Witness } from "./witness.ts";
 
@@ -22,7 +23,23 @@ export interface WitnessPluginOptions {
    * network config's `sequencerUrl`.
    */
   sequencerUrl?: string;
+  /**
+   * Who may read `/v1/summary`, `/v1/proposals` and `/v1/alerts`: "public" (co-hosted), a token to
+   * send as `Authorization: Bearer`, or null for nobody (a standalone witness without a token).
+   */
+  operatorToken?: "public" | { token: string } | null;
+  /** Reads per IP per minute (default 60). Raise only for tests and load tests on one machine. */
+  readLimitPerIp?: number;
+  clock?: () => number;
 }
+
+/**
+ * Reads that are never limited. The sequencer polls `state` to catch a witness up and peers poll
+ * `checkpoint` to detect a split view, so throttling either would weaken the protocol; both answer
+ * from memory. The health checks are for the host and the uptime pinger.
+ */
+const UNLIMITED = new Set(["/v1/state", "/v1/checkpoint", "/v1/health/live", "/v1/health/ready"]);
+const OPERATOR_ONLY = new Set(["/v1/summary", "/v1/proposals", "/v1/alerts"]);
 
 const MAX_PAGE = 500;
 
@@ -51,7 +68,15 @@ function toJson(value: unknown): unknown {
 
 export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
   app: FastifyInstance,
-  { witness, publicUrls, portalRoot, sequencerUrl },
+  {
+    witness,
+    publicUrls,
+    portalRoot,
+    sequencerUrl,
+    operatorToken = "public",
+    readLimitPerIp = DEFAULT_READ_LIMIT_PER_IP,
+    clock = Date.now,
+  },
 ) => {
   const urlOf = (w: { id: string; url: string }) => publicUrls?.[w.id] ?? w.url;
   const publicSequencerUrl = sequencerUrl ?? witness.network.sequencerUrl ?? null;
@@ -63,6 +88,35 @@ export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
   const vetoes = (url: string) => url.split("?")[0]?.endsWith("/v1/vetoes") === true;
   app.addHook("onSend", async (req, reply) => {
     if (req.method === "GET" || vetoes(req.url)) reply.header("access-control-allow-origin", "*");
+  });
+
+  const reads = new ReadLimiter(readLimitPerIp, clock);
+  app.addHook("onRequest", async (req, reply) => {
+    // The matched route, not the raw URL, so an encoded or odd path cannot slip past.
+    const route = req.routeOptions.url?.slice(app.prefix.length);
+    // Fastify answers HEAD on every GET route, doing the same work.
+    if (req.method !== "GET" && req.method !== "HEAD") return;
+    if (route?.startsWith("/v1/") !== true) return;
+    const operator =
+      typeof operatorToken === "object" &&
+      operatorToken !== null &&
+      bearerMatches(req.headers.authorization, operatorToken.token);
+    // An operator's open dashboard polls all day; wrong tokens count against the limit.
+    if (operator || UNLIMITED.has(route)) return;
+    const wait = reads.hit(req.ip);
+    if (wait !== null) {
+      return reply
+        .code(429)
+        .header("retry-after", String(wait))
+        .header("access-control-expose-headers", "retry-after")
+        .send({ error: "rate-limited" });
+    }
+    if (operatorToken !== "public" && OPERATOR_ONLY.has(route)) {
+      return reply
+        .code(401)
+        .header("www-authenticate", "Bearer")
+        .send({ error: "operator-token-required" });
+    }
   });
   if (portalRoot !== undefined) {
     await registerPortal(app, portalRoot, witness.network.witnesses.map(urlOf), publicSequencerUrl);
@@ -110,6 +164,7 @@ export const witnessPlugin: FastifyPluginAsync<WitnessPluginOptions> = async (
         url: urlOf(w),
       })),
       self: witness.id,
+      operatorTokenRequired: operatorToken !== "public",
       sequencerUrl: publicSequencerUrl,
       proposalTtlSec: witness.rules.policy?.proposalTtlSec ?? null,
     };

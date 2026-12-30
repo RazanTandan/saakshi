@@ -22,6 +22,8 @@ export class SeparatedNetwork {
   readonly witnessUrls: Record<(typeof WITNESSES)[number], string>;
   readonly staff: { username: string; password: string }[];
   readonly keyFiles: Record<string, string>;
+  /** Each witness's operator token: its oversight app asks for it. */
+  readonly operatorTokens: Record<(typeof WITNESSES)[number], string>;
   private sequencer: Running | undefined;
   private readonly witnesses: Running[];
   private readonly dir: string;
@@ -31,6 +33,7 @@ export class SeparatedNetwork {
     witnessUrls: Record<(typeof WITNESSES)[number], string>;
     staff: { username: string; password: string }[];
     keyFiles: Record<string, string>;
+    operatorTokens: Record<(typeof WITNESSES)[number], string>;
     sequencer: Running;
     witnesses: Running[];
     dir: string;
@@ -39,6 +42,7 @@ export class SeparatedNetwork {
     this.witnessUrls = fields.witnessUrls;
     this.staff = fields.staff;
     this.keyFiles = fields.keyFiles;
+    this.operatorTokens = fields.operatorTokens;
     this.sequencer = fields.sequencer;
     this.witnesses = fields.witnesses;
     this.dir = fields.dir;
@@ -76,6 +80,7 @@ export class SeparatedNetwork {
       GOSSIP_INTERVAL_MS: "3600000",
       SECURE_COOKIES: "false",
       LOGIN_LIMIT_PER_IP: "10000",
+      WITNESS_READ_LIMIT_PER_IP: "100000",
       INTENT_LIMIT_PER_KEY: "10000",
       WEB_ROOT: join(web, "dist"),
       PORTAL_ROOT: join(web, "dist-portal"),
@@ -102,6 +107,11 @@ export class SeparatedNetwork {
       witnessUrls,
       staff: net.staff,
       keyFiles,
+      operatorTokens: (
+        net.files[".local/secrets.json"] as {
+          witnessOperatorTokens: Record<(typeof WITNESSES)[number], string>;
+        }
+      ).witnessOperatorTokens,
       sequencer,
       witnesses,
       dir,

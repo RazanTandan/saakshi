@@ -1,7 +1,7 @@
 /**
  * Generates a fresh local network (dev only; outputs are gitignored):
  *   config/network.json      public: log id, keys, witness URLs, quorum, genesis hash
- *   .local/secrets.json      sequencer + witness signing keys, PII keys
+ *   .local/secrets.json      sequencer + witness signing keys, witness operator tokens, PII keys
  *   .local/genesis.json      the signed GENESIS entry (seal it within 10 minutes: Spec 02 §3)
  *   .local/staff.json        coop staff logins (random passwords)
  *   .local/keys/<person>.json  staff signing keys (the web app will keep these in the browser, M5)

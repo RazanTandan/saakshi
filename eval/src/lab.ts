@@ -66,6 +66,9 @@ const HOSTS: Record<string, WitnessId> = Object.fromEntries(
 
 let intentCounter = 500_000;
 
+/** The attacks read a witness far more often than one visitor would. */
+const LAB_READS = { readLimitPerIp: 1_000_000 };
+
 export class Lab {
   seq: Sequencer;
   readonly seqDb: { db: Db; pg: PGlite };
@@ -101,9 +104,9 @@ export class Lab {
       federation: (await openWitness("federation")).witness,
     };
     const apps = {
-      regulator: await buildWitnessApp(witnesses.regulator),
-      auditor: await buildWitnessApp(witnesses.auditor),
-      federation: await buildWitnessApp(witnesses.federation),
+      regulator: await buildWitnessApp(witnesses.regulator, false, LAB_READS),
+      auditor: await buildWitnessApp(witnesses.auditor, false, LAB_READS),
+      federation: await buildWitnessApp(witnesses.federation, false, LAB_READS),
     };
     const store = new DrizzleSequencerStore(seqDb.db);
     const seq = await Lab.startSequencer(store, witnesses);
