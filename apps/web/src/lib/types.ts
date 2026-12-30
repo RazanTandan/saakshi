@@ -26,6 +26,12 @@ export interface TierPolicy {
   timelockSec?: number;
 }
 
+/** GET /v1/withdrawals/today: the caller's own direct withdrawals. */
+export interface DirectToday {
+  limitPaisa: string | null;
+  paidPaisa: string;
+}
+
 export interface NetworkInfo {
   logId: string;
   quorum: number;

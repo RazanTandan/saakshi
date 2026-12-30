@@ -145,6 +145,14 @@ const OPS: Op[] = [
   },
   {
     method: "get",
+    path: "/v1/withdrawals/today",
+    tag: "ledger",
+    summary: "The caller's daily limit on direct withdrawals (null: none) and what they paid today",
+    auth: "session",
+    responses: { 200: "Limit and total" },
+  },
+  {
+    method: "get",
     path: "/v1/proposals",
     tag: "ledger",
     summary: "Proposals; `canApprove` marks those the caller can approve",

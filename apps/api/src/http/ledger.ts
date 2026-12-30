@@ -7,6 +7,7 @@ import {
   activeHolds,
   available,
   canApprove,
+  directPaidToday,
   isExpired,
   isLive,
   isReady,
@@ -78,6 +79,15 @@ export function registerLedgerRoutes(app: FastifyInstance, deps: LedgerRouteDeps
       committed: p.seq < seq.committed,
     };
   }
+
+  /** How much the caller has paid out directly today, and their daily limit (ADR-0020). */
+  app.get("/v1/withdrawals/today", { preHandler: staffOnly }, async (req) => {
+    const personId = req.auth?.staff.personId ?? "";
+    return toJson({
+      limitPaisa: seq.state.policy?.dailyDirectLimitPaisa ?? null,
+      paidPaisa: directPaidToday(seq.state, personId, deps.clock()),
+    });
+  });
 
   app.get("/v1/accounts/:accountRef", { preHandler: staffOnly }, async (req, reply) => {
     const { accountRef } = req.params as { accountRef: string };

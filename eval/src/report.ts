@@ -39,6 +39,8 @@ export interface Results {
   env: Environment;
   attacks: { runs: number; seed: number; results: AttackResult[] } | null;
   perf: PerfResult | null;
+  /** Set when the performance section was kept from an earlier run (`--keep-perf`). */
+  perfEnv?: Environment;
 }
 
 const pct = (n: number, d: number): string => `${String(n)}/${String(d)}`;
@@ -227,10 +229,21 @@ export function renderMarkdown(r: Results): string {
     `> Written by \`pnpm eval${e.mode === "quick" ? " --quick" : ""}\` on ${e.generatedAt} (${e.mode} mode) at commit \`${e.commit}\`.`,
     `> Machine: ${e.cpu}, ${String(e.memoryGb)} GB RAM, ${e.os}, Node ${e.node}.`,
     "",
-    "Every number below was measured by the harness in this run. Nothing is estimated or copied from elsewhere; where a target was missed, it says so. How the harness works, what the baseline is and what these results do not show are in [ADR-0016](../docs/adr/0016-evaluation-harness.md).",
+    `Every number below was measured by the harness${r.perfEnv === undefined ? " in this run" : ": the attacks in this run, the performance in the earlier run named in section 2"}. Nothing is estimated or copied from elsewhere; where a target was missed, it says so. How the harness works, what the baseline is and what these results do not show are in [ADR-0016](../docs/adr/0016-evaluation-harness.md).`,
     "",
   ];
   if (r.attacks !== null) out.push(...attacksSection(r.attacks), "");
-  if (r.perf !== null) out.push(...perfSection(r.perf, e.mode), "");
+  if (r.perf !== null) {
+    const section = perfSection(r.perf, (r.perfEnv ?? e).mode);
+    const from = r.perfEnv;
+    if (from !== undefined)
+      section.splice(
+        2,
+        0,
+        `> **Not measured again in this run.** From the run on ${from.generatedAt} at commit \`${from.commit}\` (${from.cpu}, ${from.os}).`,
+        "",
+      );
+    out.push(...section, "");
+  }
   return `${out.join("\n").trimEnd()}\n`;
 }

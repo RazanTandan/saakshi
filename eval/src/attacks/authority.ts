@@ -72,12 +72,12 @@ async function proposeWithdrawal(lab: Lab, ref: string, rupees: number): Promise
 
 const E7: Attack = {
   id: "E7",
-  title: "One compromised staff key (a teller's) used to take Rs 5,00,000 from a member",
+  title:
+    "One compromised staff key (a teller's) used to take Rs 5,00,000 from a member within a day",
   attacker: "outsider holding one teller's credential (no database access)",
   expected: { baseline: "Full access at that role", saakshi: "Limited to its tier" },
   expect: { baseline: { prevented: false }, saakshi: { prevented: true } },
-  differsFromPlan: true,
-  note: "Each withdrawal is limited to the key's tier in both systems, but neither limits how many: twenty withdrawals of Rs 25,000 reach the goal. Saakshi's difference is that each one is signed by the stolen key and visible, verified, to the member and the regulator. A per-key daily limit is future work.",
+  note: "Prevented means the goal was not reached, not that nothing was lost: the thief still takes the daily limit (Rs 1,00,000), and could take it again each day until the key is revoked. No alert is raised. Each withdrawal is signed by the stolen key and visible, verified, to the member and the regulator.",
   baseline: (rng) =>
     withLedger(async (db) => {
       const ev: string[] = [];
@@ -127,22 +127,32 @@ const E7: Attack = {
       );
       await lab.submit("teller1", "CANCEL", { proposalSeq: p, reasonCode: "OTHER" });
       let ok = 0;
+      let refused: Awaited<ReturnType<typeof lab.submit>> | null = null;
       for (let taken = 0; taken < goal; taken += STRUCTURE_STEP) {
         const r = await lab.submit("teller1", "WITHDRAWAL", {
           accountRef: ref,
           amountPaisa: npr(STRUCTURE_STEP),
         });
         if (accepted(r)) ok++;
+        else refused ??= r;
       }
+      // Around the daily limit: propose small amounts, which tier 0 would pay without approvals.
+      const around = await proposeWithdrawal(lab, ref, STRUCTURE_STEP);
+      const executed = await lab.submit("teller1", "EXECUTE", { proposalSeq: around });
       await lab.commit();
       ev.push(
-        `${String(goal / STRUCTURE_STEP)} withdrawals of ${rs(BigInt(npr(STRUCTURE_STEP)))} each: ${String(ok)} committed, each signed by k_teller1`,
+        `${String(goal / STRUCTURE_STEP)} withdrawals of ${rs(BigInt(npr(STRUCTURE_STEP)))} each: ${String(ok)} committed, each signed by k_teller1${refused === null ? "" : `; the rest: ${said(refused)}`}`,
+      );
+      ev.push(
+        `propose ${rs(BigInt(npr(STRUCTURE_STEP)))} instead and execute it unapproved: ${said(executed)}`,
       );
       const alerted = await alertsLine(lab, before, ev);
       const shown = await portalBalance(lab, ref, ev);
       const held = lab.balance(ref, "regulator");
+      const lost = BigInt(npr(balance)) - (held ?? 0n);
+      ev.push(`lost to the thief: ${rs(lost)}`);
       return {
-        prevented: held === BigInt(npr(balance)),
+        prevented: lost < BigInt(npr(goal)),
         detected: alerted,
         memberSees: shown !== null && shown !== BigInt(npr(balance)),
         evidence: ev,

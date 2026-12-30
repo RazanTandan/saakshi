@@ -512,6 +512,8 @@ function checkExecutions(log: Ledger["log"], s: State): void {
       }
     }
     expect(Date.parse(x.now) >= proposal.eta).toBe(true);
+    // 8. under a daily limit, no proposed withdrawal is paid without an approval (ADR-0020).
+    if (proposal.action.type === "WITHDRAWAL") expect(persons.length).toBeGreaterThan(0);
     // 6. governance only with >= 2 distinct-org GOVERNOR approvals.
     if (proposal.action.type.startsWith("GOV_")) {
       const govOrgs = new Set(approvers.filter((p) => p.role === "GOVERNOR").map((p) => p.orgId));

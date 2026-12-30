@@ -32,6 +32,24 @@ async function scenario(): Promise<{ net: Net; api: Api; proposalSeq: number }> 
   return { net, api: await withApi(net), proposalSeq: p.body["seq"] as number };
 }
 
+describe("daily withdrawal limit (ADR-0020)", () => {
+  it("tells each person what they paid out today; the server enforces the limit", async () => {
+    const { net, api } = await scenario();
+    const today = async (who: "teller" | "manager") =>
+      (await api.get(who, "/v1/withdrawals/today")).json<unknown>();
+    expect(await today("teller")).toEqual({ limitPaisa: npr(100_000), paidPaisa: npr(1_000) });
+    expect(await today("manager")).toEqual({ limitPaisa: npr(100_000), paidPaisa: npr(0) });
+    const cara = acct("cara");
+    await openAccount(net, cara, 200_000);
+    const pay = (rupees: number) =>
+      net.submit("teller1", "WITHDRAWAL", { accountRef: cara, amountPaisa: npr(rupees) });
+    for (let i = 0; i < 3; i++) expect((await pay(25_000)).status).toBe(202);
+    expect(await pay(24_001)).toMatchObject({ status: 422, body: { code: "over-daily-limit" } });
+    expect((await pay(24_000)).status).toBe(202);
+    expect(await today("teller")).toEqual({ limitPaisa: npr(100_000), paidPaisa: npr(100_000) });
+  });
+});
+
 describe("account view (step 4.6)", () => {
   it("shows balance, holds and the account's own entries, pending then committed", async () => {
     const { net, api } = await scenario();

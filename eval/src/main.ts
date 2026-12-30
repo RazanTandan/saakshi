@@ -6,9 +6,11 @@
  *                             5 minutes of load); takes the better part of an hour
  *   pnpm eval --quick         small scale, 1 run per attack, 20 s of load (eval/results-quick.*)
  *   --runs N  --seed S  --only E1,E5  --no-attacks  --no-perf  --no-browser
+ *   --keep-perf               measure the attacks only, and keep the stored performance section,
+ *                             labelled with the run it came from
  */
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { cpus, release, totalmem, type } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -25,6 +27,7 @@ const { values } = parseArgs({
     "no-attacks": { type: "boolean", default: false },
     "no-perf": { type: "boolean", default: false },
     "no-browser": { type: "boolean", default: false },
+    "keep-perf": { type: "boolean", default: false },
   },
 });
 const quick = values.quick;
@@ -42,6 +45,10 @@ function commit(): string {
     return "unknown";
   }
 }
+
+const stem = quick ? "results-quick" : "results";
+const md = fileURLToPath(new URL(`../${stem}.md`, import.meta.url));
+const json = fileURLToPath(new URL(`../${stem}.json`, import.meta.url));
 
 const results: Results = {
   env: {
@@ -73,7 +80,11 @@ if (!values["no-attacks"]) {
     }),
   };
 }
-if (!values["no-perf"]) {
+if (values["keep-perf"]) {
+  const stored = JSON.parse(readFileSync(json, "utf8")) as Results;
+  results.perf = stored.perf;
+  results.perfEnv = stored.perfEnv ?? stored.env;
+} else if (!values["no-perf"]) {
   log("performance");
   results.perf = await runPerf({
     quick,
@@ -83,9 +94,6 @@ if (!values["no-perf"]) {
   });
 }
 
-const stem = quick ? "results-quick" : "results";
-const md = fileURLToPath(new URL(`../${stem}.md`, import.meta.url));
-const json = fileURLToPath(new URL(`../${stem}.json`, import.meta.url));
 writeFileSync(md, renderMarkdown(results));
 writeFileSync(json, `${JSON.stringify(results, null, 2)}\n`);
 log(`wrote ${md} and ${json}`);

@@ -28,7 +28,15 @@ import {
   handlePropose,
   handleVeto,
 } from "./proposals.ts";
-import { addTo, available, must, type KeyRecord, type State } from "./state.ts";
+import {
+  addTo,
+  available,
+  directPaidToday,
+  ledgerDay,
+  must,
+  type KeyRecord,
+  type State,
+} from "./state.ts";
 
 export interface ApplyContext {
   /** Timestamp of the checkpoint that first includes the entry (Spec 03 §3). */
@@ -235,13 +243,20 @@ function withdrawal(ctx: HandlerContext, b: WithdrawalBody): Outcome {
   const { state, seq, signer, nowMs } = ctx;
   const account = state.accounts.get(b.accountRef);
   if (account?.status !== "OPEN") return reject("account-not-open");
-  const tier0 = must(must(state.policy, "policy").withdrawalTiers[0], "tier 0").maxPaisa ?? 0n;
+  const policy = must(state.policy, "policy");
+  const tier0 = must(policy.withdrawalTiers[0], "tier 0").maxPaisa ?? 0n;
   if (b.amountPaisa > tier0) return reject("over-tier");
+  // Per person, not per key, so a replaced key does not start a fresh allowance (ADR-0020).
+  const dailyLimit = policy.dailyDirectLimitPaisa;
+  const paidToday = directPaidToday(state, signer.personId, nowMs) + b.amountPaisa;
+  if (dailyLimit !== undefined && paidToday > dailyLimit) return reject("over-daily-limit");
   if (available(state, b.accountRef, nowMs) < b.amountPaisa) return reject("insufficient-funds");
   const branchId = branchOf(signer);
   return accept(() => {
     account.balance -= b.amountPaisa;
     addTo(state.vault, branchId, -b.amountPaisa);
+    if (dailyLimit !== undefined)
+      state.directPaid.set(signer.personId, { day: ledgerDay(nowMs), total: paidToday });
     state.effects.set(seq, {
       type: "WITHDRAWAL",
       accountRef: b.accountRef,

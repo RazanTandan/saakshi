@@ -22,6 +22,8 @@ export {
   initialState,
   isExpired,
   isLive,
+  directPaidToday,
+  ledgerDay,
   stateHash,
   type Account,
   type Approval,

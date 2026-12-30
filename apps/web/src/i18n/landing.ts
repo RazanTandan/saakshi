@@ -95,7 +95,7 @@ const en: LandingText = {
     {
       problem: "One person can move a large sum alone.",
       answer:
-        "Larger withdrawals need a manager, and the largest also need a board member. Those then wait 24 hours, so the regulator or auditor can stop them.",
+        "A teller can pay out only small sums alone, up to Rs 1,00,000 a day. Larger ones need a manager, and the largest also need a board member and a 24-hour wait, so the regulator or auditor can stop them.",
     },
     {
       problem: "Loans to insiders stay hidden for years.",
@@ -181,7 +181,7 @@ const ne: LandingText = {
     {
       problem: "एकै जनाले ठूलो रकम निकाल्न सक्छ।",
       answer:
-        "ठूलो निकासीलाई प्रबन्धक चाहिन्छ, र सबैभन्दा ठूलोलाई सञ्चालक समितिको सदस्य पनि। त्यसपछि २४ घण्टा पर्खनुपर्छ, ताकि नियामक वा लेखापरीक्षकले रोक्न सकून्।",
+        "टेलरले एक्लै साना रकम मात्र, दिनमा रु १,००,००० सम्म, दिन सक्छन्। ठूलो निकासीलाई प्रबन्धक चाहिन्छ, र सबैभन्दा ठूलोलाई सञ्चालक समितिको सदस्य पनि। त्यसपछि २४ घण्टा पर्खनुपर्छ, ताकि नियामक वा लेखापरीक्षकले रोक्न सकून्।",
     },
     {
       problem: "भित्रका मानिसलाई दिएको ऋण वर्षौं लुक्छ।",

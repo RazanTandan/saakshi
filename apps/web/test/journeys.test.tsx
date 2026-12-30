@@ -5,6 +5,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { openMember, StaffApi } from "./staff-api.ts";
 import { pngFile, randomNid, renderApp, signIn } from "./ui.tsx";
 
 afterEach(() => {
@@ -133,6 +134,51 @@ describe("staff journeys (steps 5.4 and 5.5)", () => {
         expect(screen.getByTestId("balance").textContent).toBe("Rs 19,000.00");
       }, WITNESSED);
       expect(screen.getByTestId("available").textContent).toBe("Rs 19,000.00");
+    },
+  );
+
+  it(
+    "asks for a manager's approval once the daily limit is used up",
+    { timeout: 60_000 },
+    async () => {
+      // manager2: nobody else's withdrawals in this shared network count towards their limit.
+      const payer = await StaffApi.signIn("manager2");
+      const m = await openMember(
+        await StaffApi.signIn("teller1"),
+        await StaffApi.signIn("manager1"),
+        "Daily Limit",
+      );
+      await payer.sign("DEPOSIT", {
+        accountRef: m.accountRef,
+        amountPaisa: "20000000",
+        channel: "COUNTER",
+      });
+      for (let i = 0; i < 3; i++)
+        await payer.sign("WITHDRAWAL", { accountRef: m.accountRef, amountPaisa: "2500000" });
+      const s = await renderApp("/withdraw");
+      await signIn(s.user, "manager2");
+      await s.user.type(screen.getByLabelText("Account"), m.accountRef);
+      const amount = screen.getByLabelText("Amount (Rs)");
+      await s.user.type(amount, "25000");
+      expect((await screen.findByTestId("left-today")).textContent).toContain("Rs 25,000.00");
+      await s.user.clear(amount);
+      await s.user.type(amount, "25000.01");
+      expect(screen.getByTestId("tier").textContent).toContain("manager's approval");
+      // The last direct one empties the allowance; its own receipt must still offer the pay-out.
+      await s.user.clear(amount);
+      await s.user.type(amount, "25000");
+      await s.user.click(screen.getByRole("button", { name: "Sign withdrawal" }));
+      await witnessed();
+      expect(screen.getByRole("button", { name: "Hand over cash" })).toBeDefined();
+      await s.user.click(screen.getByRole("link", { name: "Withdrawal" }));
+      await s.user.type(screen.getByLabelText("Account"), m.accountRef);
+      await s.user.type(screen.getByLabelText("Amount (Rs)"), "5000");
+      await waitFor(() => {
+        expect(screen.getByTestId("tier").textContent).toContain("Rs 0.00 left today");
+      });
+      await s.user.click(screen.getByRole("button", { name: "Sign withdrawal proposal" }));
+      await witnessed();
+      expect(screen.getByText(/Withdrawal proposed/)).toBeDefined();
     },
   );
 

@@ -85,6 +85,12 @@ export interface CashVariance {
   counted: bigint;
 }
 
+/** What one person has paid out in direct withdrawals on `day` (see `ledgerDay`). */
+export interface DirectPaid {
+  day: number;
+  total: bigint;
+}
+
 export interface State {
   logId: string;
   nextSeq: number;
@@ -104,6 +110,8 @@ export interface State {
   effects: Map<number, Effect>;
   reversed: Set<number>;
   vault: Map<string, bigint>;
+  /** Latest day's direct withdrawals per person; empty while the policy has no daily limit. */
+  directPaid: Map<string, DirectPaid>;
   usedIntents: Set<string>;
   cashVariances: CashVariance[];
 }
@@ -125,6 +133,7 @@ export function initialState(logId: string): State {
     effects: new Map(),
     reversed: new Set(),
     vault: new Map(),
+    directPaid: new Map(),
     usedIntents: new Set(),
     cashVariances: [],
   };
@@ -164,6 +173,20 @@ export function available(state: State, accountRef: string, nowMs: number): bigi
   const account = state.accounts.get(accountRef);
   if (account === undefined) return 0n;
   return account.balance - activeHolds(state, accountRef, nowMs);
+}
+
+/** Nepal Standard Time is UTC+05:45 all year (no daylight saving). */
+const NPT_OFFSET_MS = (5 * 60 + 45) * 60_000;
+
+/** Nepal calendar day number. Entries are judged at their checkpoint's time, so all nodes agree. */
+export function ledgerDay(nowMs: number): number {
+  return Math.floor((nowMs + NPT_OFFSET_MS) / 86_400_000);
+}
+
+/** What this person has already paid out in direct withdrawals today (ADR-0020). */
+export function directPaidToday(state: State, personId: string, nowMs: number): bigint {
+  const paid = state.directPaid.get(personId);
+  return paid?.day === ledgerDay(nowMs) ? paid.total : 0n;
 }
 
 // ---------------------------------------------------------------------------

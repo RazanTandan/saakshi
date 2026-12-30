@@ -179,6 +179,9 @@ export const en = {
     tier1: "Up to {{limit}}: needs a manager's approval first.",
     tier2:
       "Above {{limit}}: needs a manager and a board member, then waits 24 hours, during which the regulator or auditor can veto it.",
+    overDaily:
+      "Your daily limit for direct withdrawals is {{limit}}, and you have {{left}} left today. This one needs a manager's approval first.",
+    leftToday: "You can pay out {{left}} more directly today.",
     submitDirect: "Sign withdrawal",
     submitPropose: "Sign withdrawal proposal",
     payOut: "Hand over cash",
@@ -491,6 +494,8 @@ export const en = {
     "account-has-holds": "This account has amounts on hold.",
     "insufficient-funds": "Not enough available balance.",
     "over-tier": "The amount is above the direct-withdrawal limit; propose it instead.",
+    "over-daily-limit":
+      "This would pass your daily limit for direct withdrawals; propose it for a manager's approval instead.",
     "not-open": "This proposal is no longer open.",
     expired: "This proposal has expired.",
     "self-approval": "You cannot approve your own proposal.",

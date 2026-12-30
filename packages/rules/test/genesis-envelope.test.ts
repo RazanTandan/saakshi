@@ -21,7 +21,7 @@ describe("GENESIS (step 2.2)", () => {
   it("produces a fixed stateHash (snapshot)", () => {
     // If this changes, every node's state hash changes: treat as a protocol change.
     expect(stateHash(new Ledger().state)).toMatchInlineSnapshot(
-      `"8010624f1bce63fa523da8b1aa737412fcfbb94be49a777cabb6f6391e6ceda4"`,
+      `"ff0d88114de0e2453277a25693c114b9ede9cfeefb5a1ec185b203e74d3d0e09"`,
     );
   });
 

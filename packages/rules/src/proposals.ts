@@ -185,10 +185,13 @@ function termsFor(state: State, action: Action): Terms {
   switch (action.type) {
     case "WITHDRAWAL": {
       // The last tier is unbounded (policy schema), so a tier always matches.
-      const tier = must(
-        policy.withdrawalTiers.find((t) => t.maxPaisa === null || action.amountPaisa <= t.maxPaisa),
-        "withdrawal tier",
+      const i = policy.withdrawalTiers.findIndex(
+        (t) => t.maxPaisa === null || action.amountPaisa <= t.maxPaisa,
       );
+      // Tier 0 needs no approvals, so proposing a small amount would walk around the daily
+      // limit. Under a limit, a proposed withdrawal needs at least tier 1's approvals.
+      const lowest = policy.dailyDirectLimitPaisa === undefined ? 0 : 1;
+      const tier = must(policy.withdrawalTiers[Math.max(i, lowest)], "withdrawal tier");
       return terms(tier.require, tier.timelockSec ?? 0, tier.vetoBy ?? []);
     }
     case "LOAN_DISBURSE": {

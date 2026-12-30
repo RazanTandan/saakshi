@@ -2,11 +2,13 @@
  * J2 deposit, J3–J5 withdrawal and J10 cash count. Cash moves only after the entry is witnessed: the pay-out
  * button stays disabled until the withdrawal is committed (Spec 01 J3).
  */
+import { useQuery } from "@tanstack/react-query";
 import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { formatPaisa, parseRupees } from "../lib/money.ts";
-import { isDirect, withdrawalTier } from "../lib/policy.ts";
+import { isDirect, leftToday, withdrawalTier } from "../lib/policy.ts";
+import type { DirectToday } from "../lib/types.ts";
 import { useSession } from "../session.tsx";
 import { AccountPicker } from "../ui/AccountPicker.tsx";
 import { DateTime, Field, Money, useLocale } from "../ui/common.tsx";
@@ -157,12 +159,21 @@ export function DepositPage() {
 export function WithdrawPage() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { network } = useSession();
+  const { api, network } = useSession();
   const f = useCashForm();
   const intent = useIntent();
   const [paidOut, setPaidOut] = useState(false);
   const tiers = network?.policy.withdrawalTiers ?? [];
-  const direct = f.paisa !== null && isDirect(tiers, f.paisa);
+  const today = useQuery({
+    queryKey: ["withdrawals", "today"],
+    queryFn: () => api.get<DirectToday>("/v1/withdrawals/today"),
+  });
+  const left = leftToday(today.data);
+  const small = f.paisa !== null && isDirect(tiers, f.paisa);
+  const overDaily = small && left !== null && f.paisa !== null && f.paisa > left;
+  const direct = small && !overDaily;
+  // What was signed: `direct` is recomputed once the withdrawal itself uses up the allowance.
+  const [sentDirect, setSentDirect] = useState(false);
   const tier = f.paisa === null ? null : withdrawalTier(tiers, f.paisa);
 
   async function submit(e: SyntheticEvent) {
@@ -170,6 +181,7 @@ export function WithdrawPage() {
     f.setTouched(true);
     if (f.paisa === null || f.accountRef === "") return;
     f.setSubmittedAt(Date.now());
+    setSentDirect(direct);
     const body = { accountRef: f.accountRef, amountPaisa: f.paisa.toString() };
     if (direct) await intent.run("WITHDRAWAL", body);
     else await intent.run("PROPOSE", { action: { type: "WITHDRAWAL", ...body } });
@@ -185,7 +197,7 @@ export function WithdrawPage() {
     return (
       <main className="page narrow">
         <h1>{t("withdraw.title")}</h1>
-        {direct ? (
+        {sentDirect ? (
           <>
             <Receipt
               title={t("withdraw.receipt")}
@@ -234,11 +246,21 @@ export function WithdrawPage() {
           />
           {tier !== null && (
             <p className="banner banner-info" data-testid="tier">
-              {tier === 0
-                ? t("withdraw.tier0", { limit: limit(0) })
-                : tier === 1
-                  ? t("withdraw.tier1", { limit: limit(1) })
-                  : t("withdraw.tier2", { limit: limit(tier - 1) })}
+              {overDaily
+                ? t("withdraw.overDaily", {
+                    limit: formatPaisa(today.data?.limitPaisa ?? "0", locale),
+                    left: formatPaisa(left, locale),
+                  })
+                : tier === 0
+                  ? t("withdraw.tier0", { limit: limit(0) })
+                  : tier === 1
+                    ? t("withdraw.tier1", { limit: limit(1) })
+                    : t("withdraw.tier2", { limit: limit(tier - 1) })}
+            </p>
+          )}
+          {direct && left !== null && (
+            <p className="muted small" data-testid="left-today">
+              {t("withdraw.leftToday", { left: formatPaisa(left, locale) })}
             </p>
           )}
           <IntentStatus state={intent.state} />

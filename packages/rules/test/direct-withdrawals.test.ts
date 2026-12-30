@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { activeHolds, available } from "../src/index.ts";
-import { acct, HASH, Ledger, npr, ulid } from "./harness.ts";
+import { DEFAULT_POLICY } from "@saakshi/shared";
+import { activeHolds, available, directPaidToday } from "../src/index.ts";
+import { acct, HASH, keySpec, Ledger, npr, person, ulid } from "./harness.ts";
 
 const dep = (ref: string, rupees: number) => ({
   accountRef: ref,
@@ -90,12 +91,15 @@ describe("withdrawal proposals (step 2.5)", () => {
     expect(activeHolds(l.state, a, l.nowMs)).toBe(15_000_000n);
     expect(available(l.state, a, l.nowMs)).toBe(15_000_000n);
     // The hold protects the proposed amount from a parallel direct withdrawal.
-    l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
-    l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
-    l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
-    l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
-    l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
-    l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    for (const who of [
+      "teller1",
+      "teller1",
+      "teller1",
+      "manager1",
+      "manager1",
+      "manager1",
+    ] as const)
+      l.ok(who, "WITHDRAWAL", wd(a, 25_000));
     l.fails("teller1", "WITHDRAWAL", wd(a, 1), "insufficient-funds");
 
     l.fails("teller1", "EXECUTE", { proposalSeq: p }, "insufficient-approvals");
@@ -219,5 +223,86 @@ describe("withdrawal proposals (step 2.5)", () => {
     l.openAccount("alice");
     l.fails("manager1", "APPROVE", { proposalSeq: 0 }, "not-open");
     l.fails("teller1", "EXECUTE", { proposalSeq: 999 }, "not-open");
+  });
+});
+
+describe("daily limit on direct withdrawals (ADR-0020)", () => {
+  /** T0 moved to 23:59 Nepal time (18:14 UTC), one minute before the day changes. */
+  const lateEvening = (l: Ledger) => {
+    const next = Date.UTC(2030, 0, 1, 18, 14);
+    l.advance((next - l.nowMs) / 1000);
+  };
+
+  it("stops at Rs 1,00,000 a day; a manager's approval goes beyond it", () => {
+    const l = new Ledger();
+    const a = l.openAccount("alice", 600_000);
+    for (let i = 0; i < 4; i++) l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    l.fails("teller1", "WITHDRAWAL", wd(a, 1), "over-daily-limit");
+    // Another person has their own allowance.
+    l.ok("teller2", "WITHDRAWAL", wd(a, 25_000));
+    // A small withdrawal proposed instead of paid directly still needs the manager.
+    const p = l.propose("teller1", proposeWd(a, 5_000));
+    l.fails("teller1", "EXECUTE", { proposalSeq: p }, "insufficient-approvals");
+    l.approve("manager1", p);
+    l.execute("teller1", p);
+    expect(l.balance(a)).toBe(BigInt(npr(470_000)));
+    // Approved withdrawals do not use up the allowance, and do not restore it.
+    l.fails("teller1", "WITHDRAWAL", wd(a, 1), "over-daily-limit");
+  });
+
+  it("counts the exact amount, and a rejected withdrawal counts nothing", () => {
+    const l = new Ledger();
+    const a = l.openAccount("alice", 90_000);
+    const b = l.openAccount("bob", 90_000);
+    for (let i = 0; i < 3; i++) l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    l.fails("teller1", "WITHDRAWAL", wd(a, 20_000), "insufficient-funds");
+    l.fails("teller1", "WITHDRAWAL", { accountRef: b, amountPaisa: "2500001" }, "over-tier");
+    // The limit follows the person across accounts.
+    l.ok("teller1", "WITHDRAWAL", wd(b, 24_999));
+    l.fails("teller1", "WITHDRAWAL", wd(b, 2), "over-daily-limit");
+    l.ok("teller1", "WITHDRAWAL", wd(b, 1));
+    expect(directPaidToday(l.state, "teller1", l.nowMs)).toBe(BigInt(npr(100_000)));
+  });
+
+  it("starts again at midnight in Nepal, not at midnight UTC", () => {
+    const l = new Ledger();
+    const a = l.openAccount("alice", 600_000);
+    lateEvening(l);
+    for (let i = 0; i < 4; i++) l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    l.advance(59);
+    l.fails("teller1", "WITHDRAWAL", wd(a, 1), "over-daily-limit");
+    l.advance(1);
+    expect(directPaidToday(l.state, "teller1", l.nowMs)).toBe(0n);
+    for (let i = 0; i < 4; i++) l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    l.advance(6 * 3600); // past midnight UTC, same day in Nepal
+    l.fails("teller1", "WITHDRAWAL", wd(a, 1), "over-daily-limit");
+  });
+
+  it("follows the person, not the key: a replaced key gets no fresh allowance", () => {
+    const l = new Ledger({
+      policy: { ...DEFAULT_POLICY, governance: { ...DEFAULT_POLICY.governance, timelockSec: 0 } },
+    });
+    const a = l.openAccount("alice", 600_000);
+    for (let i = 0; i < 4; i++) l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    const govern = (action: Record<string, unknown>) => {
+      const p = l.propose("govReg", action);
+      l.approve("govAud", p);
+      l.approve("govFed", p);
+      l.execute("govReg", p);
+    };
+    govern({ type: "GOV_REVOKE_KEY", keyId: "k_teller1", reasonCode: "LOST" });
+    const fresh = person("teller1", "TELLER", "COOP", "ktm", "k_teller1_new");
+    govern({ type: "GOV_ADD_KEY", ...keySpec(fresh) });
+    l.fails(fresh, "WITHDRAWAL", wd(a, 1), "over-daily-limit");
+  });
+
+  it("a log whose policy has no daily limit replays exactly as before", () => {
+    const before = { ...DEFAULT_POLICY };
+    delete before.dailyDirectLimitPaisa;
+    const l = new Ledger({ policy: before });
+    const a = l.openAccount("alice", 600_000);
+    for (let i = 0; i < 20; i++) l.ok("teller1", "WITHDRAWAL", wd(a, 25_000));
+    l.execute("teller1", l.propose("teller1", proposeWd(a, 5_000)));
+    expect(l.state.directPaid.size).toBe(0);
   });
 });

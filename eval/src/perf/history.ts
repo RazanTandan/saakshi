@@ -30,6 +30,7 @@ import { parseNetworkConfig, type NetworkConfig } from "@saakshi/config";
 import {
   accountRefFromSecret,
   cardCodes,
+  DEFAULT_POLICY,
   signEntry,
   type Entry,
   type EntryKind,
@@ -108,6 +109,8 @@ export async function buildHistory(opts: HistoryOptions): Promise<History> {
     mode: "cohosted",
     origin: "http://127.0.0.1",
     now: new Date(startMs),
+    // One teller signs the whole history: far more a day than the default limit lets them.
+    policy: { ...DEFAULT_POLICY, dailyDirectLimitPaisa: "1000000000000" },
   });
   const dir = mkdtempSync(join(tmpdir(), "saakshi-eval-"));
   for (const [path, value] of Object.entries(net.files)) {

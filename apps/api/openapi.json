@@ -529,6 +529,25 @@
         }
       }
     },
+    "/v1/withdrawals/today": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "The caller's daily limit on direct withdrawals (null: none) and what they paid today",
+        "description": "The caller's daily limit on direct withdrawals (null: none) and what they paid today.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Limit and total"
+          }
+        }
+      }
+    },
     "/v1/proposals": {
       "get": {
         "tags": [

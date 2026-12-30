@@ -14,6 +14,7 @@ export const REJECTION_CODES = [
   "account-has-holds",
   "insufficient-funds",
   "over-tier",
+  "over-daily-limit",
   "not-open",
   "expired",
   "self-approval",

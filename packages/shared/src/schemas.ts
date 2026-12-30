@@ -122,6 +122,11 @@ const zSeconds = z
 export const zPolicy = z
   .strictObject({
     withdrawalTiers: z.array(zTier).min(2).max(10),
+    /**
+     * The most one person may pay out in direct (tier 0) withdrawals per Nepal calendar day
+     * (ADR-0020). Absent in logs that started before it existed: no daily limit there.
+     */
+    dailyDirectLimitPaisa: zAmount.optional(),
     loan: z.strictObject({
       require: z.array(zRoleReq).min(1),
       flaggedExtra: z.array(zRoleReq),
@@ -197,6 +202,7 @@ export const DEFAULT_POLICY: PolicyJson = {
       vetoBy: ["REGULATOR", "AUDITOR"],
     },
   ],
+  dailyDirectLimitPaisa: "10000000",
   loan: {
     require: [{ role: "BOARD", count: 2 }],
     flaggedExtra: [{ role: "AUDITOR", count: 1 }],
