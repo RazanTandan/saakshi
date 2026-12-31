@@ -1,0 +1,54 @@
+{
+  "fetchedAt": "2026-12-31T01:00:33Z",
+  "demo": "https://saakshi-q3im.onrender.com",
+  "regulator": {
+    "logId": "saakshi-demo-20261230-115823",
+    "treeSize": 52,
+    "rootHash": "cB5BvciMFtaE2AUyicvcVU3GzEbHn7n19YQQp69wFyI=",
+    "timestamp": "2026-12-30T07:45:36.436Z",
+    "sequencerSig": "eTJdVltW6PjS889VqbLDLVqfoKPR9trxxtXxQGYYrMQH3XBIYxRJT8uZgnZ8ay11ciAwkRL1yfpHczAGXnU4DA",
+    "cosignatures": [
+      {
+        "witnessId": "auditor",
+        "cosignedAt": "2026-12-30T07:45:36.590Z",
+        "sig": "wHYzbE_ZEcFpBOvUewgXyaPgPLzh22y0q8Uk2Ol7qlzZrBck-LFyyxGNCgKcAgdxIJWQfXE0WUFtrrawzbNNBQ"
+      },
+      {
+        "witnessId": "federation",
+        "cosignedAt": "2026-12-30T07:45:36.692Z",
+        "sig": "Q-9Uv8pA25V7nD7lRTJ-BErBFqn_MCDAsjymIdnoAoiu0Bwu3RjFEhbMpN0wNQpkYQM7EFC5kkqp3gz5xQpiDw"
+      },
+      {
+        "witnessId": "regulator",
+        "cosignedAt": "2026-12-30T07:45:36.498Z",
+        "sig": "sbEkfQRj92Hnn0a7eev3zJaiW3bDTmvFn164pC-56rs4NMSPJaRjwkZLr10iToT5HlOlma4d5trejOM341v3Bw"
+      }
+    ],
+    "committed": true
+  },
+  "auditor": {
+    "logId": "saakshi-demo-20261230-115823",
+    "treeSize": 52,
+    "rootHash": "cB5BvciMFtaE2AUyicvcVU3GzEbHn7n19YQQp69wFyI=",
+    "timestamp": "2026-12-30T07:45:36.436Z",
+    "sequencerSig": "eTJdVltW6PjS889VqbLDLVqfoKPR9trxxtXxQGYYrMQH3XBIYxRJT8uZgnZ8ay11ciAwkRL1yfpHczAGXnU4DA",
+    "cosignatures": [
+      {
+        "witnessId": "auditor",
+        "cosignedAt": "2026-12-30T07:45:36.590Z",
+        "sig": "wHYzbE_ZEcFpBOvUewgXyaPgPLzh22y0q8Uk2Ol7qlzZrBck-LFyyxGNCgKcAgdxIJWQfXE0WUFtrrawzbNNBQ"
+      },
+      {
+        "witnessId": "federation",
+        "cosignedAt": "2026-12-30T07:45:36.692Z",
+        "sig": "Q-9Uv8pA25V7nD7lRTJ-BErBFqn_MCDAsjymIdnoAoiu0Bwu3RjFEhbMpN0wNQpkYQM7EFC5kkqp3gz5xQpiDw"
+      },
+      {
+        "witnessId": "regulator",
+        "cosignedAt": "2026-12-30T07:45:36.498Z",
+        "sig": "sbEkfQRj92Hnn0a7eev3zJaiW3bDTmvFn164pC-56rs4NMSPJaRjwkZLr10iToT5HlOlma4d5trejOM341v3Bw"
+      }
+    ],
+    "committed": true
+  }
+}
